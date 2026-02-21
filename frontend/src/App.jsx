@@ -17,6 +17,12 @@ import Deployments from './pages/Deployments';
 import Team from './pages/Team';
 import Analytics from './pages/Analytics';
 import Billing from './pages/Billing';
+import AdminLogin from './pages/AdminLogin';
+import SuperadminDashboard from './pages/SuperadminDashboard';
+import SuperadminLayout from './components/SuperadminLayout';
+import SuperadminProtectedRoute from './components/SuperadminProtectedRoute';
+import SuperadminTenants from './pages/SuperadminTenants';
+import SuperadminTenantDetail from './pages/SuperadminTenantDetail';
 
 export default function App() {
   return (
@@ -38,6 +44,12 @@ export default function App() {
           <Route path="team" element={<ProtectedRoute minRole="admin"><Team /></ProtectedRoute>} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="billing" element={<ProtectedRoute minRole="admin"><Billing /></ProtectedRoute>} />
+        </Route>
+        <Route path="/admin-login" element={<AdminLogin />} />
+        <Route path="/superadmin" element={<SuperadminProtectedRoute><SuperadminLayout /></SuperadminProtectedRoute>}>
+          <Route index element={<SuperadminDashboard />} />
+          <Route path="tenants" element={<SuperadminTenants />} />
+          <Route path="tenants/:id" element={<SuperadminTenantDetail />} />
         </Route>
       </Routes>
     </AuthProvider>

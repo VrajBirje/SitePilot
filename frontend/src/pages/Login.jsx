@@ -62,6 +62,9 @@ export default function LoginPage() {
                     <Link to="/login/iam" className="btn btn-ghost mono" style={{ width: '100%', textAlign: 'center', display: 'block', padding: '10px', textTransform: 'uppercase', fontSize: 11, letterSpacing: '0.05em' }}>
                         Team Member Login →
                     </Link>
+                    <p style={{ marginTop: 12, textAlign: 'center' }}>
+                        <Link to="/admin-login" style={{ fontSize: 11, color: 'var(--text-muted)', textDecoration: 'underline' }}>Superadmin login</Link>
+                    </p>
                 </div>
             </div>
         </div>

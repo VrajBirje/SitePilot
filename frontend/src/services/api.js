@@ -291,6 +291,51 @@ export async function generateAIWebsite(prompt, history = [], projectId, previou
   }
 }
 
+// ─── Tenant / Superadmin helpers ─────────────────────────────────────────────
+
+/** Fetch a list of all tenants (public endpoint). */
+export async function fetchAllTenants() {
+  try {
+    const { data } = await http.get('/tenants/all');
+    return { tenants: data.tenants || [], count: data.count || 0 };
+  } catch (err) {
+    return { tenants: [], error: err.response?.data?.error || 'Failed to fetch tenants' };
+  }
+}
+
+/** Fetch information about a specific tenant. */
+export async function fetchTenantInfo(tenantId) {
+  if (!tenantId) return { tenant: null, error: 'Tenant ID required' };
+  try {
+    const { data } = await http.get(`/tenants/${tenantId}`);
+    return { tenant: data.tenant };
+  } catch (err) {
+    return { tenant: null, error: err.response?.data?.error || 'Failed to fetch tenant' };
+  }
+}
+
+/** Get all users belonging to a tenant. */
+export async function fetchTenantUsers(tenantId) {
+  if (!tenantId) return { users: [], error: 'Tenant ID required' };
+  try {
+    const { data } = await http.get(`/tenants/${tenantId}/users`);
+    return { users: data.users || [], count: data.count || 0 };
+  } catch (err) {
+    return { users: [], error: err.response?.data?.error || 'Failed to fetch users' };
+  }
+}
+
+/** Get all projects for a specific tenant (superadmin). */
+export async function fetchTenantProjects(tenantId) {
+  if (!tenantId) return { projects: [], error: 'Tenant ID required' };
+  try {
+    const { data } = await http.get(`/projects/${tenantId}/all`);
+    return { projects: data.projects || [] };
+  } catch (err) {
+    return { projects: [], error: err.response?.data?.error || 'Failed to fetch projects' };
+  }
+}
+
 // ─── Version History ──────────────────────────────────────────────────────────
 
 export async function fetchVersions(projectId) {

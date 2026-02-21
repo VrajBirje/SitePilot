@@ -58,6 +58,8 @@ export function AuthProvider({ children }) {
     setAuthToken(null);
     localStorage.removeItem('authToken');
     localStorage.removeItem('user');
+    // also clear any superadmin session if present
+    localStorage.removeItem('superadmin');
   }, []);
 
   return (
