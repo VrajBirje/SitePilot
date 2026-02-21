@@ -17,35 +17,27 @@ export function AuthProvider({ children }) {
       const storedToken = localStorage.getItem('authToken');
       const storedUser = localStorage.getItem('user');
 
-      // If both token and user are stored, trust them and skip an immediate
-      // /auth/me roundtrip so the app can load offline or faster on refresh.
-      if (storedToken && storedUser) {
-        setAuthToken(storedToken);
-        try {
-          setUser(JSON.parse(storedUser));
-        } catch {
-          setUser(null);
-        }
-        setLoading(false);
-        return;
-      }
-
+      // If a token is stored, validate it with the backend to avoid
+      // trusting stale data that can cause 403 responses.
       if (!storedToken) { setLoading(false); return; }
 
-      // Optimistically set token so ProtectedRoute renders immediately
+      // Optimistically set token and cached user while we validate.
       setAuthToken(storedToken);
+      if (storedUser) {
+        try { setUser(JSON.parse(storedUser)); } catch { setUser(null); }
+      }
 
-      // No cached user — validate token with backend and fetch user
+      // Always verify token with backend and refresh stored user.
       const { user: freshUser } = await fetchCurrentUser();
       if (freshUser) {
         setUser(freshUser);
-        // Keep storage in sync
         localStorage.setItem('user', JSON.stringify(freshUser));
       } else {
         // Token invalid / expired — clear session
         localStorage.removeItem('authToken');
         localStorage.removeItem('user');
         setAuthToken(null);
+        setUser(null);
       }
       setLoading(false);
     }

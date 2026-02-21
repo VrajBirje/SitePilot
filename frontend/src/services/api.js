@@ -18,9 +18,59 @@ function getStoredUser() {
   }
 }
 
-/** Get the tenant ID for the current user. */
+/** Read the stored auth token. */
+function getStoredToken() {
+  return localStorage.getItem('authToken');
+}
+
+/** Decode JWT payload (base64url). */
+function decodeJwtPayload(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length < 2) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + (4 - (base64.length % 4 || 4)), '=');
+    const json = atob(padded);
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+/** Get the tenant ID for the current user. Prefer the JWT payload to avoid mismatches. */
 export function getTenantId() {
+  const tokenPayload = decodeJwtPayload(getStoredToken());
+  if (tokenPayload?.tenantId) return String(tokenPayload.tenantId);
   return getStoredUser()?.tenantId || null;
+}
+
+// ─── Branding cache helpers ────────────────────────────────────────────────
+const BRANDING_CACHE_PREFIX = 'brandingCache:';
+
+function readBrandingCache(tenantId) {
+  if (!tenantId) return null;
+  try {
+    const raw = localStorage.getItem(`${BRANDING_CACHE_PREFIX}${tenantId}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeBrandingCache(tenantId, branding) {
+  if (!tenantId || !branding) return;
+  try {
+    localStorage.setItem(`${BRANDING_CACHE_PREFIX}${tenantId}`, JSON.stringify(branding));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function patchBrandingCache(tenantId, partial) {
+  if (!tenantId || !partial) return;
+  const current = readBrandingCache(tenantId) || {};
+  writeBrandingCache(tenantId, { ...current, ...partial });
 }
 
 /**
@@ -268,11 +318,13 @@ export async function rollbackVersion(projectId, versionId) {
 export async function fetchBranding() {
   const tenantId = getTenantId();
   if (!tenantId) return { branding: null };
+  const cached = readBrandingCache(tenantId);
   try {
     const { data } = await http.get(`/branding/${tenantId}`);
+    writeBrandingCache(tenantId, data.branding);
     return { branding: data.branding };
   } catch {
-    return { branding: null };
+    return { branding: cached };
   }
 }
 
@@ -297,6 +349,7 @@ export async function modifyTenant(updates) {
 
   try {
     const { data } = await http.put(`/branding/${tenantId}`, payload);
+    writeBrandingCache(tenantId, data.branding);
     return { ok: true, branding: data.branding };
   } catch (err) {
     return { ok: false, error: err.response?.data?.error || 'Update failed' };
@@ -313,6 +366,7 @@ export async function uploadLogo(file) {
     const { data } = await http.post(`/branding/${tenantId}/upload-logo`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
+    patchBrandingCache(tenantId, { logo: data.logo });
     return { ok: true, logo: data.logo };
   } catch (err) {
     return { ok: false, error: err.response?.data?.error || 'Logo upload failed' };

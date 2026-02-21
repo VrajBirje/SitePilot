@@ -109,7 +109,7 @@ ${servicesBlock}
 ${userPrompt}`;
 
   try {
-    const model = client.getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = client.getGenerativeModel({ model: 'gemini-3-flash-preview' });
     const result = await model.generateContent(systemPrompt);
     let html = result.response.text();
 
