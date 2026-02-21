@@ -96,9 +96,7 @@ export default function LandingPage() {
             {/* Hero */}
             <section style={{ paddingTop: 'clamp(100px, 20vh, 160px)', paddingBottom: 'clamp(60px, 10vh, 100px)', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
                 <div style={{ position: 'relative', maxWidth: 1000, margin: '0 auto', padding: '0 16px' }}>
-                    <div className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-hard)', padding: '8px 16px', marginBottom: 32, fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        <span>v2.0</span> // Minimal Modern
-                    </div>
+                    
                     <h1 className="animate-slide-up" style={{ fontSize: 'clamp(32px, 8vw, 96px)', fontWeight: 900, lineHeight: 1, marginBottom: 32, letterSpacing: '-0.04em', textTransform: 'uppercase' }}>
                         BUILD WEBSITES<br /><span style={{ color: 'var(--primary)' }}>FOR EVERY ORG</span>
                     </h1>
