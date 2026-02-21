@@ -1,322 +1,373 @@
-import { authenticateUser, createSession, deleteSession, getCurrentUser } from '../lib/auth';
-import {
-  getWebsites, getWebsite, addWebsite, updateWebsite, deleteWebsite as removeWebsite,
-  getPages, getPage, addPage, updatePage, deletePage as removePage,
-  getTenant, updateTenant, addTenant, deleteTenant as removeTenant,
-  addUser, getSubscription, updateSubscription as updateSub,
-  getPlan, addDeployment, addVersion, addActivity, addTenant as createTenantInStore,
-  PLANS,
-} from '../lib/store';
-import { hasPermission } from '../lib/rbac';
-import { generateLayout, generateComponent, suggestSEO, checkAccessibility, BUSINESS_TYPES } from '../lib/ai-engine';
-import { generateFullWebsite } from '../lib/ai-website-generator';
+/**
+ * api.js — Frontend service layer that calls the real Node/Express backend.
+ * All functions are async and return { ok, ...data } or { ok: false, error }.
+ * Pages that previously called these synchronously must now await them.
+ */
 
-// ─── Auth Services ───────────────────────────────────────────────────────────
+import http from '../lib/http';
 
-export function loginUser(email, password) {
-  if (!email || !password) return { ok: false, error: 'Email and password are required' };
-  const user = authenticateUser(email, password);
-  if (!user) return { ok: false, error: 'Invalid email or password' };
-  createSession(user.id);
-  return { ok: true, user: { id: user.id, name: user.name, email: user.email, role: user.role, tenantId: user.tenantId } };
-}
+// ─── Helpers ────────────────────────────────────────────────────────────────
 
-export function logoutUser() {
-  deleteSession();
-  return { ok: true };
-}
-
-export async function fetchCurrentUser() {
-  const user = getCurrentUser();
-  return { user: user || null };
-}
-
-// ─── Website Services ────────────────────────────────────────────────────────
-
-export function fetchWebsites() {
-  const user = getCurrentUser();
-  if (!user) return { error: 'Unauthorized', websites: [] };
-  const websites = getWebsites(user.tenantId);
-  const withPageCounts = websites.map(w => ({ ...w, pageCount: getPages(w.id).length }));
-  return { websites: withPageCounts };
-}
-
-export function createWebsite({ name, slug }) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  if (!hasPermission(user.role, 'create_website')) return { ok: false, error: 'Forbidden' };
-
-  const tenant = getTenant(user.tenantId);
-  const plan = getPlan(tenant.plan);
-  const currentSites = getWebsites(user.tenantId);
-
-  if (currentSites.length >= plan.limits.websites) {
-    return { ok: false, error: `Website limit reached (${plan.limits.websites}). Upgrade your plan.` };
+/** Read the stored user object (includes tenantId). */
+function getStoredUser() {
+  try {
+    const raw = localStorage.getItem('user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
   }
-
-  const now = new Date().toISOString();
-  const siteId = 'site-' + Math.random().toString(36).substring(2, 8);
-  const pageId = 'page-' + Math.random().toString(36).substring(2, 8);
-
-  const website = addWebsite({
-    id: siteId, tenantId: user.tenantId, name, slug: slug || name.toLowerCase().replace(/\s+/g, '-'), status: 'draft',
-    domain: { subdomain: `${tenant.slug}-${slug || 'site'}.tenantflow.app`, custom: null, verified: false, ssl: false },
-    createdAt: now, updatedAt: now, publishedAt: null,
-    settings: { favicon: '', language: 'en', seo: { title: name, description: `Welcome to ${name}` } },
-  });
-
-  addPage({
-    id: pageId, websiteId: siteId, title: 'Home', slug: '/', status: 'draft', version: 1,
-    components: [
-      { id: 'c1', type: 'hero', props: { title: `Welcome to ${name}`, subtitle: 'Start building your site', buttonText: 'Get Started', buttonLink: '#', backgroundStyle: 'gradient' } },
-      { id: 'c2', type: 'footer', props: { companyName: tenant.name, tagline: name, links: ['Home'] } },
-    ],
-    createdAt: now, updatedAt: now,
-  });
-
-  return { ok: true, website };
 }
 
-export function modifyWebsite(id, data) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  const website = updateWebsite(id, { ...data, updatedAt: new Date().toISOString() });
-  return { ok: true, website };
+/** Get the tenant ID for the current user. */
+export function getTenantId() {
+  return getStoredUser()?.tenantId || null;
 }
 
-export function removeWebsiteById(id) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  if (!hasPermission(user.role, 'delete_website')) return { ok: false, error: 'Forbidden' };
-  removeWebsite(id);
-  return { ok: true };
-}
-
-// ─── Page Services ───────────────────────────────────────────────────────────
-
-export function fetchPages(websiteId) {
-  const user = getCurrentUser();
-  if (!user) return { error: 'Unauthorized', pages: [] };
-  const pages = getPages(websiteId);
-  return { pages };
-}
-
-export function createPage({ websiteId, title, slug, components }) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  if (!hasPermission(user.role, 'create_page')) return { ok: false, error: 'Forbidden' };
-
-  const website = getWebsite(websiteId);
-  if (!website || website.tenantId !== user.tenantId) return { ok: false, error: 'Website not found' };
-
-  const tenant = getTenant(user.tenantId);
-  const plan = getPlan(tenant.plan);
-  const currentPages = getPages(websiteId);
-  if (currentPages.length >= plan.limits.pagesPerSite) {
-    return { ok: false, error: `Page limit reached (${plan.limits.pagesPerSite}). Upgrade your plan.` };
-  }
-
-  const now = new Date().toISOString();
-  const pageId = 'page-' + Math.random().toString(36).substring(2, 8);
-  const page = addPage({ id: pageId, websiteId, title, slug: slug || '/' + title.toLowerCase().replace(/\s+/g, '-'), status: 'draft', version: 1, components: components || [], createdAt: now, updatedAt: now });
-  addActivity({ id: 'act-' + Date.now(), tenantId: user.tenantId, userId: user.id, action: 'Created page', target: title, timestamp: now });
-  return { ok: true, page };
-}
-
-export function modifyPage(id, data) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  if (!hasPermission(user.role, 'edit_content')) return { ok: false, error: 'Forbidden' };
-
-  const page = updatePage(id, { ...data, updatedAt: new Date().toISOString() });
-  if (data.components) {
-    addVersion({ id: 'ver-' + Date.now(), pageId: id, version: page.version, components: data.components, createdBy: user.id, createdAt: new Date().toISOString(), message: data.versionMessage || 'Updated page content' });
-    page.version = (page.version || 1) + 1;
-    addActivity({ id: 'act-' + Date.now(), tenantId: user.tenantId, userId: user.id, action: 'Edited page', target: page.title, timestamp: new Date().toISOString() });
-  }
-  return { ok: true, page };
-}
-
-export function removePageById(id) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  if (!hasPermission(user.role, 'delete_page')) return { ok: false, error: 'Forbidden' };
-  removePage(id);
-  return { ok: true };
-}
-
-// ─── Tenant Services ─────────────────────────────────────────────────────────
-
-export function registerTenant({ name, slug, plan, ownerName, ownerEmail, ownerPassword }) {
-  if (!name || !slug || !ownerEmail) return { ok: false, error: 'Missing required fields' };
-
-  const tenantId = 'tenant-' + Math.random().toString(36).substring(2, 8);
-  const userId = 'user-' + Math.random().toString(36).substring(2, 8);
-  const siteId = 'site-' + Math.random().toString(36).substring(2, 8);
-  const pageId = 'page-' + Math.random().toString(36).substring(2, 8);
-  const now = new Date().toISOString();
-
-  addTenant({
-    id: tenantId, name, slug, plan: plan || 'free', status: 'active',
-    branding: { primaryColor: '#8b5cf6', secondaryColor: '#6d28d9', accentColor: '#06b6d4', backgroundColor: '#1a1a2e', fontHeading: 'Outfit', fontBody: 'Inter', logo: null },
-    createdAt: now, updatedAt: now, usage: { storage: 0, aiGenerations: 0, bandwidth: 0 },
-  });
-
-  addUser({ id: userId, tenantId, name: ownerName || 'Owner', email: ownerEmail, password: ownerPassword || 'demo123', role: 'owner', avatar: null, lastLogin: now });
-
-  const websiteName = name + ' Website';
-  addWebsite({
-    id: siteId, tenantId, name: websiteName, slug: 'main', status: 'draft',
-    domain: { subdomain: slug + '.tenantflow.app', custom: null, verified: false, ssl: false },
-    createdAt: now, updatedAt: now, publishedAt: null,
-    settings: { favicon: '', language: 'en', seo: { title: websiteName, description: `Welcome to ${name}` } },
-  });
-
-  addPage({
-    id: pageId, websiteId: siteId, title: 'Home', slug: '/', status: 'draft', version: 1,
-    components: [
-      { id: 'c1', type: 'hero', props: { title: `Welcome to ${name}`, subtitle: 'Your journey starts here', buttonText: 'Learn More', buttonLink: '#about', backgroundStyle: 'gradient' } },
-      { id: 'c2', type: 'features', props: { title: 'What We Offer', items: [{ icon: '', title: 'Quality', desc: 'We deliver excellence in everything we do' }, { icon: '', title: 'Innovation', desc: 'Cutting-edge solutions for modern challenges' }, { icon: '', title: 'Trust', desc: 'Building lasting relationships with our clients' }] } },
-      { id: 'c3', type: 'footer', props: { companyName: name, tagline: 'Building the future together', links: ['Home', 'About', 'Contact'] } },
-    ],
-    createdAt: now, updatedAt: now,
-  });
-
-  return { ok: true, loginEmail: ownerEmail };
-}
-
-export function modifyTenant(data) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  if (!hasPermission(user.role, 'manage_settings')) return { ok: false, error: 'Forbidden' };
-  const tenant = updateTenant(user.tenantId, { ...data, updatedAt: new Date().toISOString() });
-  return { ok: true, tenant };
-}
-
-// ─── Billing Services ────────────────────────────────────────────────────────
-
-export function fetchBilling() {
-  const user = getCurrentUser();
-  if (!user) return { error: 'Unauthorized' };
-  const sub = getSubscription(user.tenantId);
-  return { subscription: sub };
-}
-
-export function changePlan({ action, planId, paymentMethod }) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  if (!hasPermission(user.role, 'manage_plan')) return { ok: false, error: 'Forbidden' };
-
-  const now = new Date().toISOString();
-
-  if (action === 'upgrade' || action === 'downgrade') {
-    const newPlan = getPlan(planId);
-    if (!newPlan) return { ok: false, error: 'Invalid plan' };
-
-    updateTenant(user.tenantId, { plan: planId, updatedAt: now });
-    const sub = getSubscription(user.tenantId);
-    if (sub) {
-      sub.planId = planId;
-      sub.payments.unshift({ id: 'pay-' + Date.now(), amount: newPlan.price, date: now.split('T')[0], status: 'paid', method: paymentMethod || 'Card •••• 0000' });
-    }
-    addActivity({ id: 'act-' + Date.now(), tenantId: user.tenantId, userId: user.id, action: `${action === 'upgrade' ? 'Upgraded' : 'Downgraded'} plan`, target: newPlan.name, timestamp: now });
-    return { ok: true, plan: newPlan };
-  }
-
-  return { ok: false, error: 'Unknown action' };
-}
-
-// ─── Deploy Services ─────────────────────────────────────────────────────────
-
-export function deployWebsite(websiteId) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  if (!hasPermission(user.role, 'deploy_website')) return { ok: false, error: 'Forbidden' };
-
-  const website = getWebsite(websiteId);
-  if (!website || website.tenantId !== user.tenantId) return { ok: false, error: 'Website not found' };
-
-  const now = new Date().toISOString();
-  const deployId = 'deploy-' + Math.random().toString(36).substring(2, 8);
-  const version = (website.deployVersion || 0) + 1;
-
-  const deployment = addDeployment({
-    id: deployId, websiteId, version, status: 'live',
-    environment: 'production', createdBy: user.id,
-    createdAt: now, duration: Math.floor(Math.random() * 15) + 5,
-  });
-
-  updateWebsite(websiteId, { status: 'published', publishedAt: now, deployVersion: version });
-  addActivity({ id: 'act-' + Date.now(), tenantId: user.tenantId, userId: user.id, action: `Deployed v${version}`, target: website.name, timestamp: now });
-  return { ok: true, deployment };
-}
-
-// ─── AI Services ─────────────────────────────────────────────────────────────
-
-export function generateAILayout({ businessType, prompt }) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-
-  const tenant = getTenant(user.tenantId);
-  const plan = getPlan(tenant.plan);
-
-  if (tenant.usage.aiGenerations >= plan.limits.aiGenerations) {
-    return { ok: false, error: 'AI generation limit reached. Upgrade your plan for more.' };
-  }
-
-  const result = generateLayout(businessType, prompt, tenant.name);
-  tenant.usage.aiGenerations += 1;
-  return { ok: true, result, businessTypes: BUSINESS_TYPES, usage: { used: tenant.usage.aiGenerations, limit: plan.limits.aiGenerations } };
-}
-
-export function generateAIComponent({ componentType, context }) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-
-  const tenant = getTenant(user.tenantId);
-  const plan = getPlan(tenant.plan);
-
-  if (tenant.usage.aiGenerations >= plan.limits.aiGenerations) {
-    return { ok: false, error: 'AI generation limit reached.' };
-  }
-
-  const result = generateComponent(componentType, { ...context, businessName: tenant.name });
-  tenant.usage.aiGenerations += 1;
-  return { ok: true, result, usage: { used: tenant.usage.aiGenerations, limit: plan.limits.aiGenerations } };
-}
-
-export function generateAIWebsite(prompt, history = []) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-
-  const tenant = getTenant(user.tenantId);
-  const plan = getPlan(tenant.plan);
-
-  if (tenant.usage.aiGenerations >= plan.limits.aiGenerations) {
-    return { ok: false, error: 'AI generation limit reached. Upgrade your plan for more.' };
-  }
-
-  const result = generateFullWebsite(prompt, history);
-  tenant.usage.aiGenerations += 1;
-
+/**
+ * Normalise a backend Project document into the shape the existing UI expects
+ * (which uses "website" terminology).
+ */
+function normalizeProject(proj) {
+  if (!proj) return null;
+  const id = String(proj._id || proj.id);
+  const slug = proj.name?.toLowerCase().replace(/\s+/g, '-') || id;
   return {
-    ok: true,
-    html: result.html,
-    businessType: result.businessType,
-    businessName: result.businessName,
-    usage: { used: tenant.usage.aiGenerations, limit: plan.limits.aiGenerations },
+    id,
+    _id: id,
+    name: proj.name || 'Untitled',
+    description: proj.description || '',
+    status: proj.status || 'draft',
+    slug,
+    domain: {
+      subdomain: `${slug}.sitepilot.app`,
+      custom:    null,
+      verified:  false,
+      ssl:       false,
+    },
+    settings: {
+      favicon: '',
+      seo: { title: proj.name, description: proj.description || '' },
+    },
+    // Show 1 "page" when a version exists
+    pageCount: proj.activeVersionId ? 1 : 0,
+    createdAt:       proj.createdAt,
+    updatedAt:       proj.updatedAt,
+    publishedAt:     proj.publishedAt || null,
+    activeVersionId: proj.activeVersionId,
+    // Populated version document (if present)
+    activeVersion:
+      proj.activeVersionId && typeof proj.activeVersionId === 'object'
+        ? proj.activeVersionId
+        : null,
   };
 }
 
-export function suggestAISEO(page) {
-  const user = getCurrentUser();
-  if (!user) return { ok: false, error: 'Unauthorized' };
-  const tenant = getTenant(user.tenantId);
-  const result = suggestSEO(page, tenant.name);
-  return { ok: true, result };
+
+// ─── Authentication ──────────────────────────────────────────────────────────
+
+/**
+ * Login with email + password.
+ * Returns { ok, user, tenant, token } or { ok: false, error }.
+ */
+export async function loginUser(email, password) {
+  if (!email || !password) return { ok: false, error: 'Email and password are required' };
+  try {
+    const { data } = await http.post('/auth/login', { email, password });
+    return { ok: true, user: data.user, tenant: data.tenant, token: data.token };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Login failed' };
+  }
 }
 
-export function checkAIAccessibility(components) {
-  const result = checkAccessibility(components);
-  return { ok: true, result };
+/**
+ * Register a new tenant + owner account.
+ * Returns { ok, user, tenant, token } or { ok: false, error }.
+ */
+export async function registerTenant({ name, slug, ownerName, ownerEmail, ownerPassword }) {
+  try {
+    const { data } = await http.post('/auth/register', {
+      tenantName:  name,
+      tenantSlug:  slug || name.toLowerCase().replace(/\s+/g, '-'),
+      ownerName,
+      ownerEmail,
+      password:    ownerPassword || 'demo123',
+    });
+    return { ok: true, user: data.user, tenant: data.tenant, token: data.token };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Registration failed' };
+  }
 }
+
+/** Clear local session — no backend call required for JWT. */
+export function logoutUser() {
+  localStorage.removeItem('authToken');
+  localStorage.removeItem('user');
+  return { ok: true };
+}
+
+/**
+ * Verify the stored token and fetch the current user + tenant.
+ * Returns { user } where user has a .tenant property, or { user: null }.
+ */
+export async function fetchCurrentUser() {
+  try {
+    const { data } = await http.get('/auth/me');
+    // Attach tenant data onto user so existing pages can read user.tenant
+    const user = {
+      ...data.user,
+      id:       String(data.user.id || data.user._id),
+      tenantId: String(data.user.tenantId),
+      tenant:   {
+        ...data.tenant,
+        id:   String(data.tenant.id || data.tenant._id),
+        // Provide sensible defaults for fields used by Dashboard.jsx
+        planLimits: { websites: 10, pages: 50, storage: 1024, ai: 100, domains: 5 },
+        usage:      { aiGenerations: 0, storage: 0, bandwidth: 0 },
+        members:    [],
+      },
+    };
+    return { user };
+  } catch {
+    return { user: null };
+  }
+}
+
+// ─── Projects (mapped to "websites" in the UI) ────────────────────────────────
+
+/** List all projects belonging to the current user. */
+export async function fetchWebsites() {
+  const tenantId = getTenantId();
+  if (!tenantId) return { websites: [], error: 'Unauthorized' };
+  try {
+    const { data } = await http.get(`/projects/${tenantId}`);
+    return { websites: (data.projects || []).map(normalizeProject) };
+  } catch (err) {
+    return { websites: [], error: err.response?.data?.error || 'Failed to load projects' };
+  }
+}
+
+/** Fetch a single project by ID. */
+export async function fetchWebsite(projectId) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { website: null };
+  try {
+    const { data } = await http.get(`/projects/${tenantId}/${projectId}`);
+    return { website: normalizeProject(data.project) };
+  } catch {
+    return { website: null };
+  }
+}
+
+/** Create a new project (returns normalised "website" object). */
+export async function createWebsite({ name, description = '' }) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  try {
+    const { data } = await http.post(`/projects/${tenantId}`, { name, description });
+    return { ok: true, website: normalizeProject(data.project) };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Failed to create project' };
+  }
+}
+
+/** Update project metadata (name, description, status). */
+export async function modifyWebsite(id, updates) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  try {
+    const { data } = await http.put(`/projects/${tenantId}/${id}`, updates);
+    return { ok: true, website: normalizeProject(data.project) };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Update failed' };
+  }
+}
+
+/** Publish a project (set status = published). */
+export async function deployWebsite(id) {
+  return modifyWebsite(id, { status: 'published' });
+}
+
+/** Permanently delete a project and all its versions. */
+export async function removeWebsiteById(id) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  try {
+    await http.delete(`/projects/${tenantId}/${id}`);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Delete failed' };
+  }
+}
+
+// ─── Pages (stub — backend stores HTML in VersionHistory, not as separate pages) ─
+
+export function fetchPages()     { return { pages: [] }; }
+export function createPage()     { return { ok: true }; }
+export function modifyPage()     { return { ok: true }; }
+export function removePageById() { return { ok: true }; }
+
+// ─── AI Website Generation ────────────────────────────────────────────────────
+
+/**
+ * Generate a website via Gemini on the backend and save as a new version.
+ * Returns { ok, html, versionNumber, usage } or { ok: false, error }.
+ */
+export async function generateAIWebsite(prompt, history = [], projectId) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  if (!projectId) return { ok: false, error: 'Project ID is required for generation' };
+
+  try {
+    const { data } = await http.post(
+      `/projects/${tenantId}/${projectId}/generate`,
+      { prompt },
+    );
+    const version = data.version;
+    return {
+      ok:            true,
+      html:          version.htmlCode || '',
+      versionNumber: version.versionNumber,
+      businessType:  'ai-generated',
+      businessName:  '',
+      usage:         { used: version.versionNumber, limit: 100 },
+    };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'AI generation failed' };
+  }
+}
+
+// ─── Version History ──────────────────────────────────────────────────────────
+
+export async function fetchVersions(projectId) {
+  const tenantId = getTenantId();
+  if (!tenantId || !projectId) return { versions: [] };
+  try {
+    const { data } = await http.get(`/projects/${tenantId}/${projectId}/versions`);
+    return { versions: data.versions || [] };
+  } catch {
+    return { versions: [] };
+  }
+}
+
+export async function rollbackVersion(projectId, versionId) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  try {
+    const { data } = await http.put(
+      `/projects/${tenantId}/${projectId}/versions/${versionId}/rollback`,
+    );
+    return { ok: true, version: data.version };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Rollback failed' };
+  }
+}
+
+// ─── Branding ─────────────────────────────────────────────────────────────────
+
+/** Fetch branding for the current tenant. */
+export async function fetchBranding() {
+  const tenantId = getTenantId();
+  if (!tenantId) return { branding: null };
+  try {
+    const { data } = await http.get(`/branding/${tenantId}`);
+    return { branding: data.branding };
+  } catch {
+    return { branding: null };
+  }
+}
+
+/**
+ * Update branding fields.
+ * Accepts a flat object or an object with a `branding` sub-key.
+ */
+export async function modifyTenant(updates) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+
+  const BRANDING_KEYS = [
+    'companyName', 'companyDescription', 'primaryColor', 'secondaryColor',
+    'accentColor', 'backgroundColor', 'bgColor', 'textColor', 'fontHeading', 'fontBody',
+  ];
+
+  const payload = {};
+  for (const key of BRANDING_KEYS) {
+    if (updates[key]           !== undefined) payload[key] = updates[key];
+    if (updates.branding?.[key] !== undefined) payload[key] = updates.branding[key];
+  }
+
+  try {
+    const { data } = await http.put(`/branding/${tenantId}`, payload);
+    return { ok: true, branding: data.branding };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Update failed' };
+  }
+}
+
+/** Upload a logo image. Returns { ok, logo } where logo is the Cloudinary URL. */
+export async function uploadLogo(file) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  const formData = new FormData();
+  formData.append('file', file);
+  try {
+    const { data } = await http.post(`/branding/${tenantId}/upload-logo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return { ok: true, logo: data.logo };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Logo upload failed' };
+  }
+}
+
+/** Upload a gallery/content image. */
+export async function uploadImage(file, alt = '') {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  const formData = new FormData();
+  formData.append('file', file);
+  if (alt) formData.append('alt', alt);
+  try {
+    const { data } = await http.post(`/branding/${tenantId}/upload-image`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return { ok: true, image: data.image };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Image upload failed' };
+  }
+}
+
+// ─── Team Management ──────────────────────────────────────────────────────────
+
+export async function fetchTeam() {
+  const tenantId = getTenantId();
+  if (!tenantId) return { users: [] };
+  try {
+    const { data } = await http.get(`/tenants/${tenantId}/users`);
+    return { users: data.users || [] };
+  } catch {
+    return { users: [] };
+  }
+}
+
+export async function inviteUser({ name, email, password, role = 'editor' }) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  try {
+    const { data } = await http.post(`/tenants/${tenantId}/users`, { name, email, password, role });
+    return { ok: true, user: data.user };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Failed to invite user' };
+  }
+}
+
+// ─── Billing (stubs — no payment backend yet) ─────────────────────────────────
+
+export function fetchBilling()        { return { subscription: null }; }
+export function changePlan()          { return { ok: true }; }
+
+// ─── Legacy AI helper stubs (keep imports working) ────────────────────────────
+
+export function generateAILayout()      { return { ok: true, result: null }; }
+export function generateAIComponent()   { return { ok: true, result: null }; }
+export function suggestAISEO()          { return { ok: true, result: null }; }
+export function checkAIAccessibility()  { return { ok: true, result: null }; }

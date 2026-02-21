@@ -29,9 +29,13 @@ const BrandingSchema = new mongoose.Schema(
     companyDescription: { type: String, default: '' },
     logo:               { type: String, default: null },
     favicon:            { type: String, default: null },
+    // New field names for clearer semantics
+    bgColor:            { type: String, default: '#1a1a2e' },
+    textColor:          { type: String, default: '#111111' },
     primaryColor:       { type: String, default: '#8b5cf6' },
     secondaryColor:     { type: String, default: '#6d28d9' },
     accentColor:        { type: String, default: '#06b6d4' },
+    // Keep legacy field for backward compatibility
     backgroundColor:    { type: String, default: '#1a1a2e' },
     fontHeading:        { type: String, default: 'Outfit' },
     fontBody:           { type: String, default: 'Inter' },

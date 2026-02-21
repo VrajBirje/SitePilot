@@ -30,7 +30,8 @@ TENANT (Organization)
 
 ### 3. Branding Management
 - **Tenant-Level**: One branding document per tenant
-- **Admin-Only Modification**: Only admins can update colors, fonts, logo, images, services
+- **Admin-Only Modification**: Only admins can update colors, 
+fonts, logo, images, services
 - **Shared Resources**: All projects in the tenant use the same branding
 
 ### 4. Project & Generation Flow

@@ -17,24 +17,24 @@ export default function WebsitesPage() {
 
     async function loadData() {
         const u = await fetchCurrentUser();
-        const s = fetchWebsites();
+        const s = await fetchWebsites();
         setUser(u.user);
         setWebsites(s.websites || []);
         setLoading(false);
     }
 
-    function handleCreateWebsite(e) {
+    async function handleCreateWebsite(e) {
         e.preventDefault();
         setCreating(true); setError('');
-        const result = createWebsite(newSite);
+        const result = await createWebsite(newSite);
         if (result.ok) { setShowCreate(false); setNewSite({ name: '', slug: '' }); loadData(); }
         else { setError(result.error || 'Failed to create'); }
         setCreating(false);
     }
 
-    function deleteSite(id) {
+    async function deleteSite(id) {
         if (!confirm('Delete this website? This cannot be undone.')) return;
-        removeWebsiteById(id);
+        await removeWebsiteById(id);
         loadData();
     }
 

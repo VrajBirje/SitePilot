@@ -11,7 +11,7 @@ export default function DashboardPage() {
     useEffect(() => {
         async function load() {
             const userData = await fetchCurrentUser();
-            const sitesData = fetchWebsites();
+            const sitesData = await fetchWebsites();
             setUser(userData.user);
             setWebsites(sitesData.websites || []);
             setLoading(false);

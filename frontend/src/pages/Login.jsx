@@ -17,15 +17,14 @@ export default function LoginPage() {
         setLoading(true);
         setError('');
         try {
-            const result = loginUser(email, password);
+            const result = await loginUser(email, password);
             if (result.ok) {
-                const authToken = 'token_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
-                login(result.user, authToken);
+                login(result.user, result.token);   // use real JWT from backend
                 navigate('/dashboard');
             } else {
                 setError(result.error || 'Login failed');
             }
-        } catch { setError('Connection error'); }
+        } catch { setError('Connection error — make sure the backend is running'); }
         setLoading(false);
     }
 
@@ -56,18 +55,9 @@ export default function LoginPage() {
                     <Link to="/register" style={{ fontWeight: 700, textDecoration: 'underline' }}>Create Account</Link>
                 </div>
                 <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 24 }}>
-                    <p className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 16, textTransform: 'uppercase' }}>Demo Accounts (pwd: demo123)</p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {[
-                            { email: 'marco@bellacucina.com', label: 'Bella Cucina (Pro)' },
-                            { email: 'sarah@techstart.com', label: 'TechStart (Starter)' },
-                            { email: 'james@greenleaf.com', label: 'GreenLeaf (Enterprise)' },
-                        ].map((d, i) => (
-                            <button key={i} className="btn btn-ghost btn-sm mono" onClick={() => { setEmail(d.email); setPassword('demo123'); }} style={{ justifyContent: 'flex-start', fontSize: 12, border: '1px solid transparent' }} onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--border-color)'} onMouseLeave={e => e.currentTarget.style.borderColor = 'transparent'}>
-                                <ArrowRight size={12} /> {d.label}
-                            </button>
-                        ))}
-                    </div>
+                    <p className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        No account yet? <a href="/register" style={{ color: 'var(--text-high)', textDecoration: 'underline' }}>Create one free →</a>
+                    </p>
                 </div>
             </div>
         </div>

@@ -145,10 +145,15 @@ router.post('/:tenantId/:projectId/generate', verifyToken, checkTenantAccess, as
       return res.status(403).json({ error: 'Access denied.' });
     }
 
-    // Fetch tenant branding (shared across tenant)
-    const branding = await Branding.findOne({ tenantId: req.tenantId });
+    // Fetch tenant branding — auto-create if missing (e.g. seeded users without branding)
+    let branding = await Branding.findOne({ tenantId: req.tenantId });
     if (!branding) {
-      return res.status(400).json({ error: 'Tenant branding not configured.' });
+      const Tenant = (await import('../models/Tenant.js')).default;
+      const tenant  = await Tenant.findById(req.tenantId);
+      branding = await Branding.create({
+        tenantId:    req.tenantId,
+        companyName: tenant?.name || 'My Company',
+      });
     }
 
     // Call Gemini
@@ -165,6 +170,9 @@ router.post('/:tenantId/:projectId/generate', verifyToken, checkTenantAccess, as
       primaryColor:   branding.primaryColor,
       secondaryColor: branding.secondaryColor,
       accentColor:    branding.accentColor,
+      // Prefer new field names if present
+      bgColor:         branding.bgColor || branding.backgroundColor,
+      textColor:       branding.textColor || '#111111',
       fontHeading:    branding.fontHeading,
       fontBody:       branding.fontBody,
       services:       branding.services.map((s) => ({ name: s.name, description: s.description, price: s.price })),

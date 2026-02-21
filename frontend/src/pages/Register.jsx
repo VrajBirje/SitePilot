@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { registerTenant, loginUser } from '../services/api';
+import { registerTenant } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { Rocket, Plus } from 'lucide-react';
 
@@ -25,16 +25,21 @@ export default function RegisterPage() {
         e.preventDefault();
         setLoading(true); setError('');
         try {
-            const result = registerTenant({ name: form.orgName, slug: form.slug || form.orgName.toLowerCase().replace(/\s+/g, '-'), plan, ownerName: form.name, ownerEmail: form.email, ownerPassword: form.password || 'demo123' });
+            const result = await registerTenant({
+                name: form.orgName,
+                slug: form.slug || form.orgName.toLowerCase().replace(/\s+/g, '-'),
+                plan,
+                ownerName:     form.name,
+                ownerEmail:    form.email,
+                ownerPassword: form.password || 'demo123',
+            });
             if (result.ok) {
-                const loginResult = loginUser(form.email, form.password || 'demo123');
-                if (loginResult.ok) {
-                    const authToken = 'token_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
-                    login(loginResult.user, authToken);
-                    navigate('/dashboard');
-                }
-            } else { setError(result.error || 'Registration failed'); }
-        } catch { setError('Connection error'); }
+                login(result.user, result.token);   // use real JWT from backend
+                navigate('/dashboard');
+            } else {
+                setError(result.error || 'Registration failed');
+            }
+        } catch { setError('Connection error — make sure the backend is running'); }
         setLoading(false);
     }
 

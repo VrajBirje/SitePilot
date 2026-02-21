@@ -5,8 +5,14 @@ const client = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 /**
  * Build a comprehensive system prompt from user input + branding data,
  * then call Gemini and return raw HTML.
+ * 
+ * The userPrompt may already contain detailed styling instructions from the template builder.
+ * If it does, we preserve those and add branding data. Otherwise, we use generic guidelines.
  */
 export async function generateWithGemini(userPrompt, branding) {
+  // ── Detect if prompt already has design system instructions ────────────────
+  const hasDesignSystem = /DESIGN SYSTEM:|PROFESSIONAL|GLASSMORPHISM|NEO-BRUTALISM|COMPONENT SPECIFICATIONS/i.test(userPrompt);
+
   // ── Format services list ───────────────────────────────────────────────────
   const servicesBlock = branding.services?.length
     ? branding.services
@@ -24,21 +30,24 @@ export async function generateWithGemini(userPrompt, branding) {
         .join('\n')
     : '  (No images uploaded yet)';
 
-  // ── System prompt ──────────────────────────────────────────────────────────
-  const systemPrompt = `You are an elite web developer and UI designer.
+  // ── Build system prompt ────────────────────────────────────────────────────
+  // If the user prompt already contains detailed design system instructions from the
+  // template builder, we trust those instructions completely and just add the brand data.
+  // Otherwise, we use a generic set of guidelines.
+  
+  const systemPrompt = hasDesignSystem
+    ? `You are an elite web developer and UI designer.
 Generate a COMPLETE, production-ready, single-file HTML page with INTERNAL <style> and <script> tags.
 
-═══ BRAND IDENTITY ═══
+THE USER HAS SPECIFIED DETAILED DESIGN SYSTEM AND COMPONENT INSTRUCTIONS BELOW.
+FOLLOW THESE INSTRUCTIONS EXACTLY AND COMPLETELY — they take absolute priority.
+Do NOT deviate from the styling, colors, typography, layouts, or component specifications provided.
+
+═══ BRAND ASSETS ═══
 Company Name        : ${branding.companyName || 'My Company'}
 Company Description : ${branding.companyDescription || ''}
 Logo URL            : ${branding.logo || '(none)'}
 Favicon URL         : ${branding.favicon || '(none)'}
-Primary Color       : ${branding.primaryColor || '#8b5cf6'}
-Secondary Color     : ${branding.secondaryColor || '#6d28d9'}
-Accent Color        : ${branding.accentColor || '#06b6d4'}
-Background Color    : ${branding.backgroundColor || '#1a1a2e'}
-Heading Font        : ${branding.fontHeading || 'Outfit'}
-Body Font           : ${branding.fontBody || 'Inter'}
 
 ═══ BRAND IMAGES ═══
 ${imagesBlock}
@@ -46,7 +55,43 @@ ${imagesBlock}
 ═══ SERVICES OFFERED ═══
 ${servicesBlock}
 
-═══ STRICT RULES ═══
+═══ CRITICAL RULES (always apply) ═══
+1. Output ONLY valid HTML — no markdown fences, no explanations, no commentary.
+2. All CSS must be in a single <style> block inside <head>.
+3. All JS must be in a single <script> block before </body>.
+4. Use Google Fonts via @import (specified in design system) from Google Fonts CDN.
+5. If a logo URL is provided, render it in the navbar/header as specified.
+6. Include ALL uploaded images naturally within page sections.
+7. Include a "Services" section if services are defined (use design system styling).
+8. The page MUST be fully responsive (mobile-first).
+9. NO external JS or CSS libraries except Google Fonts — everything self-contained.
+10. Include proper <meta> viewport, charset, and a <title> tag.
+
+═══ USER'S DESIGN & CONTENT REQUEST ═══
+${userPrompt}`
+    : `You are an elite web developer and UI designer.
+Generate a COMPLETE, production-ready, single-file HTML page with INTERNAL <style> and <script> tags.
+
+═══ BRAND IDENTITY ═══
+Company Name        : ${branding.companyName || 'My Company'}
+Company Description : ${branding.companyDescription || ''}
+Logo URL            : ${branding.logo || '(none)'}
+Favicon URL         : ${branding.favicon || '(none)'}
+  Primary Color       : ${branding.primaryColor || '#8b5cf6'}
+  Secondary Color     : ${branding.secondaryColor || '#6d28d9'}
+  Accent Color        : ${branding.accentColor || '#06b6d4'}
+  Background Color    : ${branding.bgColor || branding.backgroundColor || '#1a1a2e'}
+  Text Color          : ${branding.textColor || '#111111'}
+  Heading Font        : ${branding.fontHeading || 'Outfit'}
+  Body Font           : ${branding.fontBody || 'Inter'}
+
+═══ BRAND IMAGES ═══
+${imagesBlock}
+
+═══ SERVICES OFFERED ═══
+${servicesBlock}
+
+═══ DESIGN GUIDELINES ═══
 1. Output ONLY valid HTML — no markdown fences, no explanations, no commentary.
 2. All CSS must be in a single <style> block inside <head>.
 3. All JS must be in a single <script> block before </body>.

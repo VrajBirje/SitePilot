@@ -30,9 +30,11 @@ function extractDetails(prompt) {
     if (p.match(/light/)) details.darkMode = false;
     
     // Design Theme Detection
-    if (p.match(/neobrutal/i) || p.match(/brutal/i)) details.theme = 'neobrutalist';
-    else if (p.match(/glass/i) || p.match(/glassmorphism/i)) details.theme = 'glassmorphism';
-    else if (p.match(/minimal/i)) details.theme = 'minimalist';
+    if (p.match(/neobrutal/i) || p.match(/brutal/i) || p.match(/neo-brutal/i)) details.theme = 'neobrutalist';
+    else if (p.match(/glass/i) || p.match(/glassmorphism/i) || p.match(/frosted/i)) details.theme = 'glassmorphism';
+    else if (p.match(/minimal/i) || p.match(/minimalist/i) || p.match(/professional minimalist/i)) details.theme = 'minimalist';
+    else if (p.match(/luxury/i) || p.match(/elegant/i) || p.match(/dark luxury/i) || p.match(/cormorant/i) || p.match(/gold accent/i)) details.theme = 'luxury-dark';
+    else if (p.match(/neumorphi/i) || p.match(/playful/i) || p.match(/soft shadow/i) || p.match(/extruded/i)) details.theme = 'neumorphic';
     else details.theme = 'modern'; // Default
     
     return details;
@@ -54,6 +56,8 @@ const COLOR_SCHEMES = {
     ecommerce: { primary: '#d4af37', secondary: '#b5952f', accent: '#f3f4f6', bg: '#000000', bgCard: '#111111', text: '#ffffff', textMuted: '#9ca3af', inputBg: '#222222' },
     healthcare: { primary: '#0ea5e9', secondary: '#0369a1', accent: '#14b8a6', bg: '#082f49', bgCard: '#0c4a6e', text: '#f0f9ff', textMuted: '#7dd3fc', inputBg: '#115e59' },
     professional: { primary: '#64748b', secondary: '#475569', accent: '#38bdf8', bg: '#0f172a', bgCard: '#1e293b', text: '#f8fafc', textMuted: '#cbd5e1', inputBg: '#334155' },
+    'luxury-dark': { primary: '#D4AF37', secondary: '#C9B48A', accent: '#D4AF37', bg: '#080808', bgCard: '#141414', text: '#FFFFFF', textMuted: '#6B7280', inputBg: '#1a1a1a' },
+    neumorphic: { primary: '#6C63FF', secondary: '#5a52e0', accent: '#FF6584', bg: '#E8ECF0', bgCard: '#E8ECF0', text: '#2D3748', textMuted: '#718096', inputBg: '#E8ECF0' },
 };
 
 // Generate CSS Variable block based on active theme
@@ -106,6 +110,36 @@ function getThemeCSS(theme, c) {
             --font-heading: 'Inter', sans-serif; --font-body: 'Inter', sans-serif;
             --card-backdrop: none; --transform-hover: none;
             --nav-bg: ${c.bg}fa; --nav-border: 1px solid ${c.textMuted}20; --nav-backdrop: blur(10px);
+            --text-transform-heading: none;
+        `;
+    } else if (theme === 'luxury-dark') {
+        vars = `
+            --radius-card: 4px; --radius-btn: 4px;
+            --shadow-card: 0 4px 24px rgba(212,175,55,0.06); --shadow-hover: 0 8px 40px rgba(212,175,55,0.12);
+            --border-card: 1px solid rgba(212,175,55,0.2); --border-hover: 1px solid rgba(212,175,55,0.5);
+            --bg-card-theme: #141414; --bg-body-theme: #080808;
+            --btn-primary-bg: transparent; --btn-primary-color: ${c.primary};
+            --btn-primary-border: 1px solid ${c.primary}; --btn-primary-shadow: none; --btn-primary-shadow-hover: 0 0 20px ${c.primary}40;
+            --btn-secondary-bg: transparent; --btn-secondary-color: ${c.textMuted};
+            --btn-secondary-border: 1px solid rgba(255,255,255,0.15);
+            --font-heading: 'Cormorant Garamond', 'Georgia', serif; --font-body: 'Jost', 'Inter', sans-serif;
+            --card-backdrop: none; --transform-hover: translateY(-3px);
+            --nav-bg: #080808; --nav-border: 1px solid rgba(212,175,55,0.3); --nav-backdrop: none;
+            --text-transform-heading: none;
+        `;
+    } else if (theme === 'neumorphic') {
+        vars = `
+            --radius-card: 20px; --radius-btn: 20px;
+            --shadow-card: 8px 8px 16px #c8cdd3, -8px -8px 16px #ffffff; --shadow-hover: 12px 12px 24px #c8cdd3, -12px -12px 24px #ffffff;
+            --border-card: none; --border-hover: none;
+            --bg-card-theme: #E8ECF0; --bg-body-theme: #E8ECF0;
+            --btn-primary-bg: #E8ECF0; --btn-primary-color: ${c.primary};
+            --btn-primary-border: none; --btn-primary-shadow: 6px 6px 12px #c8cdd3, -6px -6px 12px #ffffff; --btn-primary-shadow-hover: inset 4px 4px 8px #c8cdd3, inset -4px -4px 8px #ffffff;
+            --btn-secondary-bg: #E8ECF0; --btn-secondary-color: ${c.textMuted};
+            --btn-secondary-border: none;
+            --font-heading: 'Nunito', 'Inter', sans-serif; --font-body: 'Nunito', 'Inter', sans-serif;
+            --card-backdrop: none; --transform-hover: scale(1.02);
+            --nav-bg: #E8ECF0; --nav-border: none; --nav-backdrop: none;
             --text-transform-heading: none;
         `;
     } else {
@@ -788,8 +822,11 @@ export function generateFullWebsite(prompt, history = []) {
     const details = extractDetails(prompt);
     const theme = details.theme || 'modern';
     
-    // Determine the color scheme based on user hint or industry default
-    const defaultThemeColors = COLOR_SCHEMES[type] || COLOR_SCHEMES.default;
+    // Determine the color scheme based on user hint, theme override, or industry default
+    const themeColorOverride = (theme === 'luxury-dark') ? COLOR_SCHEMES['luxury-dark']
+        : (theme === 'neumorphic') ? COLOR_SCHEMES['neumorphic']
+        : null;
+    const defaultThemeColors = themeColorOverride || COLOR_SCHEMES[type] || COLOR_SCHEMES.default;
     const colors = details.colorHint ? (COLOR_SCHEMES[details.colorHint] || defaultThemeColors) : defaultThemeColors;
     
     const isModification = history.length > 0 && (

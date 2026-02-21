@@ -40,10 +40,24 @@ router.put('/:tenantId', verifyToken, checkTenantAccess, requireAdmin, async (re
 
     const allowedFields = [
       'companyName', 'companyDescription', 'primaryColor', 'secondaryColor',
-      'accentColor', 'backgroundColor', 'fontHeading', 'fontBody',
+      'accentColor', 'backgroundColor', 'bgColor', 'textColor', 'fontHeading', 'fontBody',
     ];
     for (const key of allowedFields) {
-      if (req.body[key] !== undefined) branding[key] = req.body[key];
+      if (req.body[key] === undefined) continue;
+      // When clients send new-style keys like `bgColor` or `textColor`, persist
+      // both the new and legacy fields so older code keeps working.
+      if (key === 'bgColor') {
+        branding.bgColor = req.body.bgColor;
+        branding.backgroundColor = req.body.bgColor;
+      } else if (key === 'textColor') {
+        branding.textColor = req.body.textColor;
+        // map to primaryColor usage where appropriate? keep separate for clarity
+      } else if (key === 'backgroundColor') {
+        branding.backgroundColor = req.body.backgroundColor;
+        branding.bgColor = req.body.backgroundColor;
+      } else {
+        branding[key] = req.body[key];
+      }
     }
     await branding.save();
 

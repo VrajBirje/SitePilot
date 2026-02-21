@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { fetchCurrentUser, generateAIWebsite } from '../services/api';
-import { ArrowLeft, Bot, Coffee, Rocket, Palette, ShoppingCart, Hospital, BookOpen, Scale, Lightbulb, Monitor, Smartphone, Tablet, Check, BarChart } from 'lucide-react';
+import { fetchCurrentUser, generateAIWebsite, fetchWebsite, createWebsite } from '../services/api';
+import { ArrowLeft, Bot, Coffee, Rocket, Palette, ShoppingCart, Hospital, BookOpen, Scale, Lightbulb, Monitor, Smartphone, Tablet, Check, BarChart, Layers } from 'lucide-react';
+import SkeletalTemplateBuilder from '../components/SkeletalTemplateBuilder';
 
 const STARTER_PROMPTS = [
     { icon: <Coffee size={24} />, label: 'Restaurant Website', prompt: 'Build a modern restaurant website for an Italian fine dining restaurant called Bella Cucina' },
@@ -26,27 +27,71 @@ export default function BuilderPage() {
     const [history, setHistory] = useState([]);
     const [user, setUser] = useState(null);
     const [aiUsage, setAiUsage] = useState(null);
+    const [templatePayload, setTemplatePayload] = useState(null);
+    const [showTemplateBuilder, setShowTemplateBuilder] = useState(true);
+    const [projectName, setProjectName] = useState('');
     const chatEndRef = useRef(null);
     const iframeRef = useRef(null);
     const textareaRef = useRef(null);
 
     useEffect(() => {
         async function init() {
+            // Load current user
             const data = await fetchCurrentUser();
             setUser(data.user);
+
+            // Load project and its active version (if any)
+            if (id) {
+                const { website } = await fetchWebsite(id);
+                if (website) {
+                    setProjectName(website.name);
+                    // If there is an existing generated version, display it
+                    const existingHtml = website.activeVersion?.htmlCode;
+                    if (existingHtml) {
+                        setGeneratedHTML(existingHtml);
+                        setShowTemplateBuilder(false);
+                        if (iframeRef.current) iframeRef.current.srcdoc = existingHtml;
+                        const v = website.activeVersion;
+                        setMessages([{
+                            role: 'assistant',
+                            content: `Loaded v${v.versionNumber || 1} of "${website.name}".\n\nYou can type a prompt below to regenerate or modify it.`,
+                            timestamp: new Date(),
+                        }]);
+                    }
+                }
+            }
         }
         init();
-    }, []);
+    }, [id]);
 
     useEffect(() => {
         chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
-    function handleSend(promptText) {
-        const text = promptText || prompt;
-        if (!text.trim() || streaming) return;
+    function handleTemplateGenerate(payload) {
+        setTemplatePayload(payload);
+        setShowTemplateBuilder(false);
+        handleSend(null, payload);
+    }
 
-        const userMsg = { role: 'user', content: text, timestamp: new Date() };
+    async function handleSend(promptText, injectedPayload) {
+        const text = promptText || prompt;
+        const activePayload = injectedPayload || templatePayload;
+        const aiPrompt = (activePayload && messages.length === 0)
+            ? activePayload.enhancedPrompt
+            : (text || activePayload?.enhancedPrompt);
+        if (!aiPrompt?.trim() || streaming) return;
+
+        // Ensure the project ID is valid (guard for edge cases)
+        if (!id) {
+            setMessages(prev => [...prev, { role: 'assistant', content: 'Error: No project selected. Please go back and open a project first.', timestamp: new Date(), error: true }]);
+            return;
+        }
+
+        const displayText = text || (activePayload?.templateName
+            ? `Generate with ${activePayload.templateName} template`
+            : 'Generate website');
+        const userMsg = { role: 'user', content: displayText, timestamp: new Date(), templateName: activePayload?.templateName };
         setMessages(prev => [...prev, userMsg]);
         setPrompt('');
         setStreaming(true);
@@ -54,39 +99,39 @@ export default function BuilderPage() {
         const aiMsgId = Date.now();
         setMessages(prev => [...prev, { role: 'assistant', content: '', streaming: true, id: aiMsgId, timestamp: new Date() }]);
 
-        // Simulate async with setTimeout to let UI update
-        setTimeout(() => {
-            try {
-                const result = generateAIWebsite(text, history);
+        try {
+            // Call the real backend → Gemini API
+            const result = await generateAIWebsite(aiPrompt, history, id);
 
-                if (!result.ok) {
-                    setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, content: `Error: ${result.error}`, streaming: false, error: true } : m));
-                    setStreaming(false);
-                    return;
-                }
-
-                const htmlContent = result.html;
-                setGeneratedHTML(htmlContent);
-                if (iframeRef.current) {
-                    iframeRef.current.srcdoc = htmlContent;
-                }
-
-                setHistory(prev => [...prev, { prompt: text, businessType: result.businessType, businessName: result.businessName }]);
-                setAiUsage(result.usage);
-
-                const sectionCount = (htmlContent.match(/<section/g) || []).length;
-                const lineCount = htmlContent.split('\n').length;
-                setMessages(prev => prev.map(m => m.id === aiMsgId ? {
-                    ...m,
-                    content: `Website generated successfully!\n\n**${lineCount} lines** of code | **${sectionCount} sections** | **${result.businessType || 'custom'}** template\n\nYour website is live in the preview. You can:\n• Type another prompt to modify it\n• Switch to code view to see the source\n• Change the preview device size`,
-                    streaming: false,
-                    meta: { businessType: result.businessType, businessName: result.businessName },
-                } : m));
-            } catch (err) {
-                setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, content: `Error: ${err.message}`, streaming: false, error: true } : m));
+            if (!result.ok) {
+                setMessages(prev => prev.map(m => m.id === aiMsgId
+                    ? { ...m, content: `Error: ${result.error}`, streaming: false, error: true }
+                    : m));
+                setStreaming(false);
+                return;
             }
-            setStreaming(false);
-        }, 500);
+
+            const htmlContent = result.html;
+            setGeneratedHTML(htmlContent);
+            if (iframeRef.current) iframeRef.current.srcdoc = htmlContent;
+
+            setHistory(prev => [...prev, { prompt: text, businessType: result.businessType }]);
+            setAiUsage(result.usage);
+
+            const sectionCount = (htmlContent.match(/<section/g) || []).length;
+            const lineCount    = htmlContent.split('\n').length;
+            setMessages(prev => prev.map(m => m.id === aiMsgId ? {
+                ...m,
+                content: `Website generated successfully!\n\n**${lineCount} lines** of code | **${sectionCount} sections** | **v${result.versionNumber || 1}** saved\n\nYour website is live in the preview. You can:\n• Type another prompt to modify it\n• Switch to code view to see the source\n• Change the preview device size`,
+                streaming: false,
+                meta: { versionNumber: result.versionNumber },
+            } : m));
+        } catch (err) {
+            setMessages(prev => prev.map(m => m.id === aiMsgId
+                ? { ...m, content: `Unexpected error: ${err.message}`, streaming: false, error: true }
+                : m));
+        }
+        setStreaming(false);
     }
 
     function handleKeyDown(e) {
@@ -140,7 +185,22 @@ export default function BuilderPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <Bot size={16} />
                         <span className="mono" style={{ fontWeight: 700, fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}>AI Builder</span>
+                        {projectName && (
+                            <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', borderLeft: '1px solid var(--border-color)', paddingLeft: 8 }}>
+                                {projectName}
+                            </span>
+                        )}
                     </div>
+                    {messages.length === 0 && !showTemplateBuilder && (
+                        <button className="btn btn-ghost btn-sm mono" style={{ textTransform: 'uppercase', display:'flex', alignItems:'center', gap:4 }} onClick={() => setShowTemplateBuilder(true)}>
+                            <Layers size={12}/> Templates
+                        </button>
+                    )}
+                    {templatePayload?.templateName && messages.length > 0 && (
+                        <div className="mono" style={{ fontSize: 10, color: 'var(--text-muted)', padding: '4px 10px', border: '1px solid var(--border-color)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            {templatePayload.templateName}
+                        </div>
+                    )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                     {hasGenerated && (
@@ -177,24 +237,18 @@ export default function BuilderPage() {
 
             <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
                 {/* Chat Panel */}
-                <div style={{ width: hasGenerated ? 400 : '100%', maxWidth: hasGenerated ? 400 : 800, margin: hasGenerated ? 0 : '0 auto', background: 'var(--bg-primary)', borderRight: hasGenerated ? '1px solid var(--border-color)' : 'none', display: 'flex', flexDirection: 'column', flexShrink: 0, transition: 'all 0.3s ease' }}>
-                    <div style={{ flex: 1, overflow: 'auto', padding: hasGenerated ? 24 : '64px 32px' }}>
-                        {messages.length === 0 && (
+                <div style={{ width: hasGenerated ? 400 : '100%', maxWidth: hasGenerated ? 400 : '100%', margin: 0, background: 'var(--bg-primary)', borderRight: hasGenerated ? '1px solid var(--border-color)' : 'none', display: 'flex', flexDirection: 'column', flexShrink: 0, transition: 'all 0.3s ease', overflow: 'hidden' }}>
+                    <div style={{ flex: 1, overflow: 'auto', padding: (messages.length === 0 && showTemplateBuilder) ? 0 : (hasGenerated ? 24 : '64px 32px') }}>
+                        {messages.length === 0 && showTemplateBuilder && (
+                            <div style={{ height: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                                <SkeletalTemplateBuilder onGenerate={handleTemplateGenerate} />
+                            </div>
+                        )}
+
+                        {messages.length === 0 && !showTemplateBuilder && (
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
-                                <Bot size={48} style={{ marginBottom: 24, animation: 'float 3s ease-in-out infinite' }} />
-                                <h2 style={{ fontSize: 32, fontWeight: 800, marginBottom: 16, textAlign: 'center', letterSpacing: '-0.03em', textTransform: 'uppercase' }}>What would you like to build?</h2>
-                                <p className="mono" style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 48, textAlign: 'center', maxWidth: 420, textTransform: 'uppercase' }}>Describe your website and I'll build it for you in real-time.</p>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, width: '100%', maxWidth: 600 }}>
-                                    {STARTER_PROMPTS.map((s, i) => (
-                                        <button key={i} onClick={() => { setPrompt(s.prompt); handleSend(s.prompt); }}
-                                            style={{ padding: '20px', background: 'transparent', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-hard)', cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s', color: 'var(--text-high)' }}
-                                            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--text-high)'; }}
-                                            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-color)'; }}>
-                                            <div style={{ fontSize: 24, marginBottom: 12 }}>{s.icon}</div>
-                                            <div className="mono" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.label}</div>
-                                        </button>
-                                    ))}
-                                </div>
+                                <Bot size={32} style={{ marginBottom: 16, animation: 'float 3s ease-in-out infinite', opacity: 0.5 }} />
+                                <p className="mono" style={{ color: 'var(--text-muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Building your website...</p>
                             </div>
                         )}
 
@@ -242,7 +296,8 @@ export default function BuilderPage() {
                         <div ref={chatEndRef} />
                     </div>
 
-                    <div style={{ padding: hasGenerated ? '16px 24px' : '24px 32px', borderTop: '1px solid var(--border-color)', background: 'var(--bg-primary)' }}>
+                    {/* Hide chat input while template builder is showing its own input */}
+                    <div style={{ padding: hasGenerated ? '16px 24px' : '24px 32px', borderTop: '1px solid var(--border-color)', background: 'var(--bg-primary)', display: (messages.length === 0 && showTemplateBuilder) ? 'none' : undefined }}>
                         {hasGenerated && messages.length > 0 && (
                             <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
                                 {['Change colors to blue', 'Make it more minimal', 'Add a pricing section', 'Update the hero text'].map(s => (

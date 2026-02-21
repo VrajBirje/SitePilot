@@ -17,7 +17,7 @@ export default function WebsiteDetailPage() {
 
     async function loadData() {
         const u = await fetchCurrentUser();
-        const w = fetchWebsites();
+        const w = await fetchWebsites();
         const p = fetchPages(id);
         setUser(u.user);
         setWebsite(w.websites?.find(s => s.id === id));
@@ -25,10 +25,10 @@ export default function WebsiteDetailPage() {
         setLoading(false);
     }
 
-    function handleDeploy() {
+    async function handleDeploy() {
         setDeploying(true);
-        deployWebsite(id);
-        setTimeout(() => { setDeploying(false); loadData(); }, 1500);
+        await deployWebsite(id);
+        setTimeout(() => { setDeploying(false); loadData(); }, 800);
     }
 
     function handleDeletePage(pageId) {
