@@ -4,6 +4,7 @@ import { fetchCurrentUser, logoutUser } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { ROLE_LEVEL, ROLE_COLOR } from '../lib/constants';
 import { BarChart, Globe, Globe2, Rocket, Users, TrendingUp, CreditCard, ArrowRightCircle, ArrowLeftCircle, Lock, Zap, Menu, X } from 'lucide-react';
+import Chatbot from './Chatbot';
 
 // minRole: minimum role needed to see this nav item
 const NAV_ITEMS = [
@@ -235,6 +236,9 @@ export default function DashboardLayout() {
             <main style={{ flex: 1, padding: isMobile ? '76px 16px 16px' : '32px 40px', minWidth: 0, background: 'var(--bg-primary)', marginTop: isMobile ? 0 : 0 }}>
                 <Outlet />
             </main>
+
+            {/* Chatbot */}
+            <Chatbot />
         </div>
     );
 }
