@@ -260,9 +260,13 @@ export function removePageById() { return { ok: true }; }
 
 /**
  * Generate a website via Gemini on the backend and save as a new version.
+ * @param {string} prompt - User's generation/modification prompt
+ * @param {array} history - Edit history (unused in backend currently)
+ * @param {string} projectId - Project ID
+ * @param {string} previousHtml - Previous version's HTML for styling consistency
  * Returns { ok, html, versionNumber, usage } or { ok: false, error }.
  */
-export async function generateAIWebsite(prompt, history = [], projectId) {
+export async function generateAIWebsite(prompt, history = [], projectId, previousHtml = '') {
   const tenantId = getTenantId();
   if (!tenantId) return { ok: false, error: 'Not authenticated' };
   if (!projectId) return { ok: false, error: 'Project ID is required for generation' };
@@ -270,8 +274,9 @@ export async function generateAIWebsite(prompt, history = [], projectId) {
   try {
     const { data } = await http.post(
       `/projects/${tenantId}/${projectId}/generate`,
-      { prompt },
+      { prompt, previousHtml },
     );
+    
     const version = data.version;
     return {
       ok:            true,
@@ -336,9 +341,14 @@ export async function modifyTenant(updates) {
   const tenantId = getTenantId();
   if (!tenantId) return { ok: false, error: 'Not authenticated' };
 
+  // All fields that the Branding page can send
   const BRANDING_KEYS = [
-    'companyName', 'companyDescription', 'primaryColor', 'secondaryColor',
-    'accentColor', 'backgroundColor', 'bgColor', 'textColor', 'fontHeading', 'fontBody',
+    'brandName', 'brandDescription',
+    'companyName', 'companyDescription',
+    'primaryColor', 'secondaryColor', 'accentColor',
+    'backgroundColor', 'bgColor', 'textColor',
+    'fontHeading', 'fontBody',
+    'logo', 'services',
   ];
 
   const payload = {};

@@ -310,7 +310,7 @@ const WEBSITE_TEMPLATES = {
                   ${['Truffle Arancini', 'Burrata Caprese', 'Wagyu Carpaccio', 'Calamari Fritti'].map((item, i) => `
                   <div class="flex justify-between items-center mb-6" style="border-bottom: 1px dashed ${c.textMuted}40; padding-bottom: 8px;">
                     <div><h4 style="font-size: 18px; font-weight: 600;">${item}</h4><span style="font-size: 13px; color: ${c.textMuted};">Locally sourced organic ingredients</span></div>
-                    <div style="font-weight: 700; color: ${c.primary}; font-size: 20px;">$${16 + i*4}</div>
+                    <div style="font-weight: 700; color: ${c.primary}; font-size: 20px;">₹${16 + i*4}</div>
                   </div>`).join('')}
                 </div>
                 <div class="reveal delay-200">
@@ -318,7 +318,7 @@ const WEBSITE_TEMPLATES = {
                   ${['Osso Buco Milano', 'Lobster Linguine', 'Truffle Risotto', 'Dry-Aged Ribeye'].map((item, i) => `
                   <div class="flex justify-between items-center mb-6" style="border-bottom: 1px dashed ${c.textMuted}40; padding-bottom: 8px;">
                     <div><h4 style="font-size: 18px; font-weight: 600;">${item}</h4><span style="font-size: 13px; color: ${c.textMuted};">Chef's special preparation</span></div>
-                    <div style="font-weight: 700; color: ${c.primary}; font-size: 20px;">$${32 + i*6}</div>
+                    <div style="font-weight: 700; color: ${c.primary}; font-size: 20px;">₹${32 + i*6}</div>
                   </div>`).join('')}
                 </div>
               </div>
@@ -519,19 +519,19 @@ const WEBSITE_TEMPLATES = {
                 <h2 style="font-size: 32px;">Trending Now</h2>
                 <a href="#" class="text-primary font-weight-600">View All <i data-lucide="arrow-right" style="width:16px; display:inline-block; vertical-align:middle;"></i></a>
               </div>
-              <div class="grid grid-4">
+                <div class="grid grid-4">
                 ${['Classic Leather Tote', 'Minimalist Watch', 'Silk Blend Scarf', 'Signature Sunglasses', 'Cashmere Sweater', 'Everyday Loafers', 'Canvas Weekender', 'Gold Vermeil Ring'].map((p, i) => `
                 <div class="reveal delay-${(i%4)*100} product-card">
                   <div style="aspect-ratio: 1; background: ${c.bg}40; border-radius: var(--radius-card); margin-bottom: 16px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; border: var(--border-card);">
                     <i data-lucide="package" style="width: 48px; height: 48px; color: ${c.primary}50;"></i>
                     <button class="btn btn-primary add-to-cart" style="position: absolute; bottom: 16px; left: 16px; right: 16px; opacity: 0; transform: translateY(10px);">Add to Cart</button>
                   </div>
-                  <div class="flex justify-between items-start">
+                    <div class="flex justify-between items-start">
                     <div>
                       <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 4px;">${p}</h3>
                       <p style="font-size: 13px; color: ${c.textMuted};">Essential Collection</p>
                     </div>
-                    <div style="font-weight: 700;">$${89 + i*30}</div>
+                    <div style="font-weight: 700;">₹${89 + i*30}</div>
                   </div>
                 </div>`).join('')}
               </div>

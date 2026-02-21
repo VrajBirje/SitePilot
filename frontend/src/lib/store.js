@@ -103,7 +103,7 @@ const store = {
     {
       id: 'page-2', websiteId: 'site-1', title: 'Menu', slug: '/menu', status: 'published', version: 2, components: [
         { id: 'comp-7', type: 'hero', props: { title: 'Our Menu', subtitle: 'Crafted with passion', backgroundStyle: 'minimal' } },
-        { id: 'comp-8', type: 'pricing', props: { title: 'Dinner Menu', items: [{ name: 'Margherita Pizza', price: '$14', desc: 'Fresh mozzarella, basil, tomato sauce' }, { name: 'Fettuccine Alfredo', price: '$18', desc: 'House-made pasta, cream sauce, parmesan' }, { name: 'Osso Buco', price: '$32', desc: 'Braised veal shanks, gremolata' }] } },
+        { id: 'comp-8', type: 'pricing', props: { title: 'Dinner Menu', items: [{ name: 'Margherita Pizza', price: 14, desc: 'Fresh mozzarella, basil, tomato sauce' }, { name: 'Fettuccine Alfredo', price: 18, desc: 'House-made pasta, cream sauce, parmesan' }, { name: 'Osso Buco', price: 32, desc: 'Braised veal shanks, gremolata' }] } },
       ], createdAt: '2025-12-05T10:00:00Z', updatedAt: '2026-02-10T10:00:00Z'
     },
     {

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { fetchCurrentUser, fetchBilling, changePlan } from '../services/api';
+import { formatINR } from '../lib/currency';
 
 const ALL_PLANS = [
     { id: 'free', name: 'Free', price: 0, features: ['1 Website', '3 Pages/site', '100MB Storage', '5 AI Gen/mo', 'Platform Subdomain'] },
@@ -69,7 +70,7 @@ export default function BillingPage() {
                         <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8, textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>Current Plan</div>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 16 }}>
                             <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.03em', textTransform: 'uppercase' }}>{currentPlan.name}</span>
-                            <span className="mono" style={{ fontSize: 24, fontWeight: 700 }}>${currentPlan.price}<span style={{ fontSize: 14, color: 'var(--text-muted)', fontWeight: 400 }}>/mo</span></span>
+                            <span className="mono" style={{ fontSize: 24, fontWeight: 700 }}>{formatINR(currentPlan.price)}<span style={{ fontSize: 14, color: 'var(--text-muted)', fontWeight: 400 }}>/mo</span></span>
                         </div>
                         {subscription && <div className="mono" style={{ fontSize: 12, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Status: <span style={{ color: 'var(--text-high)', fontWeight: 700 }}>Active</span> · Renews: {subscription.renewalDate}</div>}
                     </div>
@@ -99,7 +100,7 @@ export default function BillingPage() {
                             {(subscription?.payments || []).map((p, i) => (
                                 <tr key={i} style={{ borderBottom: i === (subscription?.payments || []).length - 1 ? 'none' : '1px solid var(--border-color)' }}>
                                     <td className="mono" style={{ padding: '16px 32px', fontSize: 12, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{p.date}</td>
-                                    <td className="mono" style={{ padding: '16px 32px', fontWeight: 700, fontSize: 13, color: 'var(--text-high)' }}>${p.amount}</td>
+                                    <td className="mono" style={{ padding: '16px 32px', fontWeight: 700, fontSize: 13, color: 'var(--text-high)' }}>{formatINR(p.amount)}</td>
                                     <td className="mono" style={{ padding: '16px 32px', fontSize: 12, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{p.method}</td>
                                     <td style={{ padding: '16px 32px' }}><span className="badge mono" style={{ textTransform: 'uppercase' }}>{p.status}</span></td>
                                     <td style={{ padding: '16px 32px', textAlign: 'right' }}><button className="btn btn-ghost btn-sm mono" style={{ textTransform: 'uppercase' }}>PDF</button></td>
@@ -150,7 +151,7 @@ export default function BillingPage() {
                                 <div key={p.id} style={{ background: 'var(--bg-primary)', border: p.id === currentPlan.id ? '2px solid var(--text-high)' : '1px solid var(--border-color)', borderRadius: 'var(--radius-hard)', padding: 24, position: 'relative', display: 'flex', flexDirection: 'column' }}>
                                     {p.id === currentPlan.id && <div className="mono" style={{ position: 'absolute', top: -10, left: '50%', transform: 'translateX(-50%)', background: 'var(--text-high)', color: 'var(--bg-primary)', padding: '2px 12px', borderRadius: 'var(--radius-hard)', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>CURRENT</div>}
                                     <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '-0.02em' }}>{p.name}</div>
-                                    <div className="mono" style={{ fontSize: 32, fontWeight: 700, marginBottom: 24 }}>${p.price}<span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 400 }}>/mo</span></div>
+                                    <div className="mono" style={{ fontSize: 32, fontWeight: 700, marginBottom: 24 }}>{formatINR(p.price)}<span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 400 }}>/mo</span></div>
                                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 32 }}>
                                         {p.features.slice(0, 5).map((f, i) => <div key={i} className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>✓ {f}</div>)}
                                     </div>
@@ -176,9 +177,9 @@ export default function BillingPage() {
                                 <span className="mono" style={{ color: 'var(--text-muted)', fontSize: 11, textTransform: 'uppercase' }}>New Plan</span>
                                 <span className="mono" style={{ fontWeight: 700, fontSize: 11, color: 'var(--text-high)', textTransform: 'uppercase' }}>{ALL_PLANS.find(p => p.id === selectedPlan)?.name}</span>
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span className="mono" style={{ color: 'var(--text-muted)', fontSize: 11, textTransform: 'uppercase' }}>Monthly Cost</span>
-                                <span className="mono" style={{ fontWeight: 700, fontSize: 11, color: 'var(--text-high)', textTransform: 'uppercase' }}>${ALL_PLANS.find(p => p.id === selectedPlan)?.price}/mo</span>
+                                <span className="mono" style={{ fontWeight: 700, fontSize: 11, color: 'var(--text-high)', textTransform: 'uppercase' }}>{formatINR(ALL_PLANS.find(p => p.id === selectedPlan)?.price)}/mo</span>
                             </div>
                         </div>
                         <div style={{ marginBottom: 16 }}>
@@ -190,7 +191,7 @@ export default function BillingPage() {
                             <div><label className="mono" style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>CVC</label><input className="input mono" placeholder="123" defaultValue="123" style={{ width: '100%' }} /></div>
                         </div>
                         <button className="btn btn-primary mono" style={{ width: '100%', textTransform: 'uppercase', letterSpacing: '0.05em' }} onClick={confirmPlanChange} disabled={processing}>
-                            {processing ? 'Processing...' : `Confirm & Pay $${ALL_PLANS.find(p => p.id === selectedPlan)?.price}/mo`}
+                            {processing ? 'Processing...' : `Confirm & Pay ${formatINR(ALL_PLANS.find(p => p.id === selectedPlan)?.price)}/mo`}
                         </button>
                     </div>
                 </div>

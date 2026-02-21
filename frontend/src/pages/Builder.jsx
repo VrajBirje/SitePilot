@@ -100,8 +100,8 @@ export default function BuilderPage() {
         setMessages(prev => [...prev, { role: 'assistant', content: '', streaming: true, id: aiMsgId, timestamp: new Date() }]);
 
         try {
-            // Call the real backend → Gemini API
-            const result = await generateAIWebsite(aiPrompt, history, id);
+            // Call the real backend → Gemini API, pass previous version for styling consistency
+            const result = await generateAIWebsite(aiPrompt, history, id, generatedHTML);
 
             if (!result.ok) {
                 setMessages(prev => prev.map(m => m.id === aiMsgId

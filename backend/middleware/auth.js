@@ -24,10 +24,30 @@ export function verifyToken(req, res, next) {
   }
 }
 
-// ── Check if user is admin in their tenant ───────────────────────────────────
+// Role hierarchy: admin > editor > viewer
+const ROLE_LEVEL = { admin: 3, editor: 2, viewer: 1 };
+
+// ── Require exact admin role ──────────────────────────────────────────────────
 export function requireAdmin(req, res, next) {
   if (req.userRole !== 'admin') {
     return res.status(403).json({ error: 'Admin role required.' });
+  }
+  next();
+}
+
+// ── Require admin or editor (viewers cannot mutate) ──────────────────────────
+export function requireEditor(req, res, next) {
+  const level = ROLE_LEVEL[req.userRole] || 0;
+  if (level < ROLE_LEVEL.editor) {
+    return res.status(403).json({ error: 'Editor or Admin role required.' });
+  }
+  next();
+}
+
+// ── Any authenticated tenant member is allowed (all 3 roles) ──────────────────
+export function requireMember(req, res, next) {
+  if (!ROLE_LEVEL[req.userRole]) {
+    return res.status(403).json({ error: 'Valid role required.' });
   }
   next();
 }

@@ -8,8 +8,12 @@ const client = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
  * 
  * The userPrompt may already contain detailed styling instructions from the template builder.
  * If it does, we preserve those and add branding data. Otherwise, we use generic guidelines.
+ * 
+ * @param {string} userPrompt - User's generation/modification request
+ * @param {object} branding - Brand configuration
+ * @param {string} previousHtml - Previous version's HTML (if editing) for styling consistency
  */
-export async function generateWithGemini(userPrompt, branding) {
+export async function generateWithGemini(userPrompt, branding, previousHtml = '') {
   // ── Detect if prompt already has design system instructions ────────────────
   const hasDesignSystem = /DESIGN SYSTEM:|PROFESSIONAL|GLASSMORPHISM|NEO-BRUTALISM|COMPONENT SPECIFICATIONS/i.test(userPrompt);
 
@@ -35,6 +39,11 @@ export async function generateWithGemini(userPrompt, branding) {
   // template builder, we trust those instructions completely and just add the brand data.
   // Otherwise, we use a generic set of guidelines.
   
+  // If there's a previous version, include it as context for styling consistency
+  const previousVersionContext = previousHtml
+    ? `\n═══ PREVIOUS VERSION (for styling reference) ═══\nUse this as a reference to maintain design consistency, color scheme, typography, and layout patterns:\n\`\`\`html\n${previousHtml}\n\`\`\`\n(Full previous version provided above)\n\n`
+    : '';
+  
   const systemPrompt = hasDesignSystem
     ? `You are an elite web developer and UI designer.
 Generate a COMPLETE, production-ready, single-file HTML page with INTERNAL <style> and <script> tags.
@@ -42,6 +51,8 @@ Generate a COMPLETE, production-ready, single-file HTML page with INTERNAL <styl
 THE USER HAS SPECIFIED DETAILED DESIGN SYSTEM AND COMPONENT INSTRUCTIONS BELOW.
 FOLLOW THESE INSTRUCTIONS EXACTLY AND COMPLETELY — they take absolute priority.
 Do NOT deviate from the styling, colors, typography, layouts, or component specifications provided.
+${previousVersionContext}
+If there is a previous version above, maintain its visual styling, color palette, typography, and component design patterns while implementing the user's new content/changes.
 
 ═══ BRAND ASSETS ═══
 Company Name        : ${branding.companyName || 'My Company'}
@@ -90,6 +101,8 @@ ${imagesBlock}
 
 ═══ SERVICES OFFERED ═══
 ${servicesBlock}
+
+${previousVersionContext}
 
 ═══ DESIGN GUIDELINES ═══
 1. Output ONLY valid HTML — no markdown fences, no explanations, no commentary.

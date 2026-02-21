@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Palette, Type, Image, UploadCloud, Save, CheckCircle, AlertCircle, Briefcase, X, AlignLeft } from 'lucide-react';
 import { fetchCurrentUser, fetchBranding, modifyTenant, uploadLogo } from '../services/api';
+import { formatINR } from '../lib/currency';
 
 export default function BrandingPage() {
     const [user, setUser] = useState(null);
@@ -178,7 +179,7 @@ export default function BrandingPage() {
                         <div style={{ marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
                             <input className="input" type="text" placeholder="Service name" value={serviceForm.name} onChange={e => setServiceForm({ ...serviceForm, name: e.target.value })} style={{ width: '100%' }} />
                             <textarea className="input" placeholder="Description" value={serviceForm.description} onChange={e => setServiceForm({ ...serviceForm, description: e.target.value })} style={{ width: '100%', minHeight: 60, fontFamily: 'Inter', fontSize: 13 }} />
-                            <input className="input" type="number" placeholder="Price ($)" value={serviceForm.price} onChange={e => setServiceForm({ ...serviceForm, price: e.target.value })} style={{ width: '100%' }} />
+                            <input className="input" type="number" placeholder="Price (₹)" value={serviceForm.price} onChange={e => setServiceForm({ ...serviceForm, price: e.target.value })} style={{ width: '100%' }} />
                             <button className="btn btn-primary mono" onClick={handleAddService} style={{ textTransform: 'uppercase', letterSpacing: '0.05em', padding: '10px', fontSize: 12 }}>
                                 + Add Service
                             </button>
@@ -190,7 +191,7 @@ export default function BrandingPage() {
                                         <div style={{ flex: 1, paddingRight: 12 }}>
                                             <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--text-high)', marginBottom: 4 }}>{service.name}</div>
                                             {service.description && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{service.description}</div>}
-                                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>${service.price || 0}</div>
+                                            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatINR(service.price || 0)}</div>
                                         </div>
                                         <button onClick={() => handleRemoveService(idx)} style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 4, flexShrink: 0 }}>
                                             <X size={16} />

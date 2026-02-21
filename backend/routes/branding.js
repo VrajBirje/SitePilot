@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import Branding from '../models/Branding.js';
 import Tenant from '../models/Tenant.js';
-import { verifyToken, requireAdmin, checkTenantAccess } from '../middleware/auth.js';
+import { verifyToken, requireAdmin, requireEditor, checkTenantAccess } from '../middleware/auth.js';
 import { uploadToCloudinary, deleteFromCloudinary } from '../services/cloudinary.js';
 
 const router = Router();
@@ -33,7 +33,7 @@ router.get('/:tenantId', verifyToken, checkTenantAccess, async (req, res) => {
 // Body: { companyName?, companyDescription?, primaryColor?, secondaryColor?,
 //         accentColor?, backgroundColor?, fontHeading?, fontBody? }
 // ══════════════════════════════════════════════════════════════════════════════
-router.put('/:tenantId', verifyToken, checkTenantAccess, requireAdmin, async (req, res) => {
+router.put('/:tenantId', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
     const branding = await findOwnedBranding(req.tenantId, req.params.tenantId);
     if (!branding) return res.status(404).json({ error: 'Branding not found.' });
@@ -71,7 +71,7 @@ router.put('/:tenantId', verifyToken, checkTenantAccess, requireAdmin, async (re
 // POST /api/branding/:tenantId/upload-logo   — upload logo (ADMIN ONLY)
 // Form Data: file
 // ══════════════════════════════════════════════════════════════════════════════
-router.post('/:tenantId/upload-logo', verifyToken, checkTenantAccess, requireAdmin, async (req, res) => {
+router.post('/:tenantId/upload-logo', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
     const branding = await findOwnedBranding(req.tenantId, req.params.tenantId);
     if (!branding) return res.status(404).json({ error: 'Branding not found.' });
@@ -95,7 +95,7 @@ router.post('/:tenantId/upload-logo', verifyToken, checkTenantAccess, requireAdm
 // POST /api/branding/:tenantId/upload-image  — upload gallery image (ADMIN ONLY)
 // Form Data: file, alt?
 // ══════════════════════════════════════════════════════════════════════════════
-router.post('/:tenantId/upload-image', verifyToken, checkTenantAccess, requireAdmin, async (req, res) => {
+router.post('/:tenantId/upload-image', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
     const branding = await findOwnedBranding(req.tenantId, req.params.tenantId);
     if (!branding) return res.status(404).json({ error: 'Branding not found.' });
@@ -115,7 +115,7 @@ router.post('/:tenantId/upload-image', verifyToken, checkTenantAccess, requireAd
 // ══════════════════════════════════════════════════════════════════════════════
 // DELETE /api/branding/:tenantId/images/:imageId — remove gallery image (ADMIN ONLY)
 // ══════════════════════════════════════════════════════════════════════════════
-router.delete('/:tenantId/images/:imageId', verifyToken, checkTenantAccess, requireAdmin, async (req, res) => {
+router.delete('/:tenantId/images/:imageId', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
     const branding = await findOwnedBranding(req.tenantId, req.params.tenantId);
     if (!branding) return res.status(404).json({ error: 'Branding not found.' });
@@ -139,7 +139,7 @@ router.delete('/:tenantId/images/:imageId', verifyToken, checkTenantAccess, requ
 
 // POST /api/branding/:tenantId/services   — add a new service
 // Body: { name, description?, price?, icon? }
-router.post('/:tenantId/services', verifyToken, checkTenantAccess, requireAdmin, async (req, res) => {
+router.post('/:tenantId/services', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
     const branding = await findOwnedBranding(req.tenantId, req.params.tenantId);
     if (!branding) return res.status(404).json({ error: 'Branding not found.' });
@@ -159,7 +159,7 @@ router.post('/:tenantId/services', verifyToken, checkTenantAccess, requireAdmin,
 
 // PUT /api/branding/:tenantId/services/:serviceId  — update a service
 // Body: { name?, description?, price?, icon? }
-router.put('/:tenantId/services/:serviceId', verifyToken, checkTenantAccess, requireAdmin, async (req, res) => {
+router.put('/:tenantId/services/:serviceId', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
     const branding = await findOwnedBranding(req.tenantId, req.params.tenantId);
     if (!branding) return res.status(404).json({ error: 'Branding not found.' });
@@ -181,7 +181,7 @@ router.put('/:tenantId/services/:serviceId', verifyToken, checkTenantAccess, req
 });
 
 // DELETE /api/branding/:tenantId/services/:serviceId — remove a service
-router.delete('/:tenantId/services/:serviceId', verifyToken, checkTenantAccess, requireAdmin, async (req, res) => {
+router.delete('/:tenantId/services/:serviceId', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
     const branding = await findOwnedBranding(req.tenantId, req.params.tenantId);
     if (!branding) return res.status(404).json({ error: 'Branding not found.' });

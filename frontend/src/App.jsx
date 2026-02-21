@@ -3,6 +3,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Home from './pages/Home';
 import Login from './pages/Login';
+import LoginIAM from './pages/LoginIAM';
 import Register from './pages/Register';
 import DashboardLayout from './components/DashboardLayout';
 import Dashboard from './pages/Dashboard';
@@ -23,19 +24,20 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/login/iam" element={<LoginIAM />} />
         <Route path="/register" element={<Register />} />
         <Route path="/dashboard" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
           <Route index element={<Dashboard />} />
           <Route path="websites" element={<Websites />} />
           <Route path="websites/:id" element={<WebsiteDetail />} />
-          <Route path="websites/:id/builder" element={<Builder />} />
+          <Route path="websites/:id/builder" element={<ProtectedRoute minRole="editor"><Builder /></ProtectedRoute>} />
           <Route path="websites/:id/versions" element={<Versions />} />
-          <Route path="branding" element={<Branding />} />
-          <Route path="domains" element={<Domains />} />
-          <Route path="deployments" element={<Deployments />} />
-          <Route path="team" element={<Team />} />
+          <Route path="branding" element={<ProtectedRoute minRole="editor"><Branding /></ProtectedRoute>} />
+          <Route path="domains" element={<ProtectedRoute minRole="admin"><Domains /></ProtectedRoute>} />
+          <Route path="deployments" element={<ProtectedRoute minRole="admin"><Deployments /></ProtectedRoute>} />
+          <Route path="team" element={<ProtectedRoute minRole="admin"><Team /></ProtectedRoute>} />
           <Route path="analytics" element={<Analytics />} />
-          <Route path="billing" element={<Billing />} />
+          <Route path="billing" element={<ProtectedRoute minRole="admin"><Billing /></ProtectedRoute>} />
         </Route>
       </Routes>
     </AuthProvider>

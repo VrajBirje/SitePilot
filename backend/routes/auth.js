@@ -7,9 +7,16 @@ import { verifyToken } from '../middleware/auth.js';
 
 const router = Router();
 
+// Always store primitive strings in the JWT so decoded values are safe to
+// compare. When 'user.tenantId' is a populated Tenant document (login route)
+// we need ._id; when it's already an ObjectId (register route) toString() works.
 const signToken = (user) =>
   jwt.sign(
-    { userId: user._id, tenantId: user.tenantId, role: user.role },
+    {
+      userId:   String(user._id),
+      tenantId: String(user.tenantId?._id ?? user.tenantId),
+      role:     user.role,
+    },
     process.env.JWT_SECRET,
     { expiresIn: '7d' }
   );

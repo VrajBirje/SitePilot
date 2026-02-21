@@ -7,7 +7,7 @@ const UserSchema = new mongoose.Schema(
     email:    { type: String, required: true, lowercase: true, trim: true },
     password: { type: String, required: true, minlength: 6 },
     tenantId: { type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', required: true, index: true },
-    role:     { type: String, enum: ['editor', 'admin'], default: 'editor' },
+    role:     { type: String, enum: ['admin', 'editor', 'viewer'], default: 'editor' },
     avatar:   { type: String, default: null },
   },
   { timestamps: true }

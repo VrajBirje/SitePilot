@@ -2,7 +2,7 @@ import { Router } from 'express';
 import Project from '../models/Project.js';
 import Branding from '../models/Branding.js';
 import VersionHistory from '../models/VersionHistory.js';
-import { verifyToken, checkTenantAccess } from '../middleware/auth.js';
+import { verifyToken, checkTenantAccess, requireEditor } from '../middleware/auth.js';
 import { generateWithGemini } from '../services/gemini.js';
 
 const router = Router();
@@ -25,7 +25,7 @@ router.get('/:tenantId', verifyToken, checkTenantAccess, async (req, res) => {
 // POST /api/projects/:tenantId  — create a new project (any user in tenant)
 // Body: { name, description? }
 // ══════════════════════════════════════════════════════════════════════════════
-router.post('/:tenantId', verifyToken, checkTenantAccess, async (req, res) => {
+router.post('/:tenantId', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
     const { name, description } = req.body;
     if (!name) return res.status(400).json({ error: 'Project name is required.' });
@@ -127,9 +127,9 @@ router.delete('/:tenantId/:projectId', verifyToken, checkTenantAccess, async (re
 // AI website generation via Gemini (any user in tenant can generate)
 // Body: { prompt }
 // ══════════════════════════════════════════════════════════════════════════════
-router.post('/:tenantId/:projectId/generate', verifyToken, checkTenantAccess, async (req, res) => {
+router.post('/:tenantId/:projectId/generate', verifyToken, checkTenantAccess, requireEditor, async (req, res) => {
   try {
-    const { prompt } = req.body;
+    const { prompt, previousHtml } = req.body;
     if (!prompt) return res.status(400).json({ error: 'Prompt is required.' });
 
     const project = await Project.findOne({
@@ -156,8 +156,8 @@ router.post('/:tenantId/:projectId/generate', verifyToken, checkTenantAccess, as
       });
     }
 
-    // Call Gemini
-    const htmlCode = await generateWithGemini(prompt, branding);
+    // Call Gemini, passing previous version for styling consistency
+    const htmlCode = await generateWithGemini(prompt, branding, previousHtml);
 
     // Calculate version number
     const versionCount = await VersionHistory.countDocuments({ projectId: project._id });

@@ -31,8 +31,8 @@ router.post('/:tenantId/users', verifyToken, checkTenantAccess, requireAdmin, as
       return res.status(400).json({ error: 'Name, email, and password are required.' });
     }
 
-    if (!['editor', 'admin'].includes(role || 'editor')) {
-      return res.status(400).json({ error: 'Role must be "editor" or "admin".' });
+    if (!['editor', 'admin', 'viewer'].includes(role || 'editor')) {
+      return res.status(400).json({ error: 'Role must be "editor", "viewer", or "admin".' });
     }
 
     if (password.length < 6) {
@@ -80,8 +80,8 @@ router.put('/:tenantId/users/:userId', verifyToken, checkTenantAccess, requireAd
     if (name !== undefined) user.name = name;
     if (email !== undefined) user.email = email;
     if (role !== undefined) {
-      if (!['editor', 'admin'].includes(role)) {
-        return res.status(400).json({ error: 'Role must be "editor" or "admin".' });
+      if (!['editor', 'admin', 'viewer'].includes(role)) {
+        return res.status(400).json({ error: 'Role must be "editor", "viewer", or "admin".' });
       }
       user.role = role;
     }

@@ -2,18 +2,24 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link, Outlet } from 'react-router-dom';
 import { fetchCurrentUser, logoutUser } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { ROLE_LEVEL, ROLE_COLOR } from '../lib/constants';
 import { BarChart, Globe, Globe2, Rocket, Users, TrendingUp, CreditCard, ArrowRightCircle, ArrowLeftCircle, Lock, Zap, Menu, X } from 'lucide-react';
 
+// minRole: minimum role needed to see this nav item
 const NAV_ITEMS = [
-    { icon: <BarChart size={16} />, label: 'Dashboard', href: '/dashboard' },
-    { icon: <Globe size={16} />, label: 'Websites', href: '/dashboard/websites' },
-    { icon: <Zap size={16} />, label: 'Branding', href: '/dashboard/branding' },
-    { icon: <Globe2 size={16} />, label: 'Domains', href: '/dashboard/domains' },
-    { icon: <Rocket size={16} />, label: 'Deployments', href: '/dashboard/deployments' },
-    { icon: <Users size={16} />, label: 'Team', href: '/dashboard/team' },
-    { icon: <TrendingUp size={16} />, label: 'Analytics', href: '/dashboard/analytics' },
-    { icon: <CreditCard size={16} />, label: 'Billing', href: '/dashboard/billing' },
+    { icon: <BarChart size={16} />, label: 'Dashboard',   href: '/dashboard',              minRole: 'viewer' },
+    { icon: <Globe size={16} />,   label: 'Websites',    href: '/dashboard/websites',     minRole: 'viewer' },
+    { icon: <Zap size={16} />,     label: 'Branding',    href: '/dashboard/branding',     minRole: 'editor' },
+    { icon: <Globe2 size={16} />,  label: 'Domains',     href: '/dashboard/domains',      minRole: 'admin'  },
+    { icon: <Rocket size={16} />,  label: 'Deployments', href: '/dashboard/deployments',  minRole: 'admin'  },
+    { icon: <Users size={16} />,   label: 'Team',        href: '/dashboard/team',         minRole: 'admin'  },
+    { icon: <TrendingUp size={16} />, label: 'Analytics',href: '/dashboard/analytics',    minRole: 'viewer' },
+    { icon: <CreditCard size={16} />, label: 'Billing',  href: '/dashboard/billing',      minRole: 'admin'  },
 ];
+
+function canSeeItem(userRole, minRole) {
+    return (ROLE_LEVEL[userRole] || 0) >= (ROLE_LEVEL[minRole] || 1);
+}
 
 export default function DashboardLayout() {
     const navigate = useNavigate();
@@ -146,7 +152,7 @@ export default function DashboardLayout() {
                 )}
 
                 <nav style={{ flex: 1, padding: '12px 8px', display: 'flex', flexDirection: 'column', gap: 2, overflow: 'y', overflowY: 'auto' }}>
-                    {NAV_ITEMS.map(item => {
+                    {NAV_ITEMS.filter(item => canSeeItem(user?.role, item.minRole)).map(item => {
                         const isActive = location.pathname === item.href || (item.href !== '/dashboard' && location.pathname.startsWith(item.href));
                         return (
                             <Link 
@@ -181,7 +187,7 @@ export default function DashboardLayout() {
                             {!sidebarCollapsed && (
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left', letterSpacing: '-0.02em' }}>{user?.name}</div>
-                                    <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'left' }}>{user?.role}</div>
+                                    <div className="mono" style={{ fontSize: 10, color: ROLE_COLOR[user?.role] || 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'left', letterSpacing: '0.05em' }}>{user?.role}</div>
                                 </div>
                             )}
                         </button>
