@@ -166,9 +166,9 @@ const FEATURES = [
 
 const PLANS = [
   { name: 'Free', price: 0, features: ['1 Website', '3 Pages', '100MB Storage', '5 AI Generations', 'Platform Subdomain'], highlight: false },
-  { name: 'Starter', price: 999, features: ['3 Websites', '10 Pages', '1GB Storage', '50 AI Generations', '1 Custom Domain', 'Analytics', '3 Team Members'], highlight: false },
-  { name: 'Professional', price: 2999, features: ['10 Websites', '50 Pages', '10GB Storage', '500 AI Generations', '5 Custom Domains', 'Advanced Analytics', '10 Team Members', 'Version History', 'Collaboration'], highlight: true },
-  { name: 'Enterprise', price: 4999, features: ['Unlimited Everything', '100GB Storage', 'Unlimited AI', 'Unlimited Domains', 'Full Analytics', 'Unlimited Team', 'Priority Support', 'Custom Integrations'], highlight: false },
+  { name: 'Starter', price: 9, features: ['3 Websites', '10 Pages', '1GB Storage', '50 AI Generations', '1 Custom Domain', 'Analytics', '3 Team Members'], highlight: false },
+  { name: 'Professional', price: 29, features: ['10 Websites', '50 Pages', '10GB Storage', '500 AI Generations', '5 Custom Domains', 'Advanced Analytics', '10 Team Members', 'Version History', 'Collaboration'], highlight: true },
+  { name: 'Enterprise', price: 99, features: ['Unlimited Everything', '100GB Storage', 'Unlimited AI', 'Unlimited Domains', 'Full Analytics', 'Unlimited Team', 'Priority Support', 'Custom Integrations'], highlight: false },
 ];
 
 const DEMO_USERS = [
@@ -561,7 +561,7 @@ export default function LandingPage() {
       </section>
 
       {/* Demo */}
-      <section id="demo" style={{ padding: 'clamp(60px, 10vh, 120px) 16px', maxWidth: 800, margin: '0 auto', borderTop: '1px solid var(--border-color)' }}>
+      {/* <section id="demo" style={{ padding: 'clamp(60px, 10vh, 120px) 16px', maxWidth: 800, margin: '0 auto', borderTop: '1px solid var(--border-color)' }}>
         <h2 style={{ fontSize: 'clamp(28px, 5vw, 64px)', fontWeight: 800, marginBottom: 16, letterSpacing: '-0.03em', textTransform: 'uppercase' }}>Try It Now</h2>
         <p style={{ color: 'var(--text-muted)', marginBottom: 40, fontSize: 'clamp(16px, 3vw, 20px)' }}>Quick-login as a demo tenant to explore the platform.</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -581,7 +581,7 @@ export default function LandingPage() {
           ))}
         </div>
         <p className="mono" style={{ textAlign: 'center', marginTop: 24, fontSize: 12, color: 'var(--text-muted)' }}>Password for all demo accounts: <code style={{ background: 'var(--bg-surface)', padding: '4px 8px', border: '1px solid var(--border-color)' }}>demo123</code></p>
-      </section>
+      </section> */}
 
       {/* Footer */}
       <footer style={{ padding: 'clamp(32px, 5vh, 40px) 16px', borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>

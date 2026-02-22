@@ -5,10 +5,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { Rocket, Plus } from 'lucide-react';
 
 const PLAN_DATA = [
-    { id: 'free', name: 'Free', price: '$0', features: ['1 Website', '3 Pages', '100MB', '5 AI Gen'], highlight: false },
-    { id: 'starter', name: 'Starter', price: '$9', features: ['3 Websites', '10 Pages', '1GB', '50 AI Gen', '1 Domain'], highlight: false },
-    { id: 'professional', name: 'Professional', price: '$29', features: ['10 Websites', '50 Pages', '10GB', '500 AI Gen', '5 Domains', 'Collab'], highlight: true },
-    { id: 'enterprise', name: 'Enterprise', price: '$99', features: ['Unlimited All', '100GB', 'Unlimited AI', 'Priority Support'], highlight: false },
+    { id: 'free', name: 'Free', price: '₹0', features: ['1 Website', '3 Pages', '100MB', '5 AI Gen'], highlight: false },
+    { id: 'starter', name: 'Starter', price: '₹9', features: ['3 Websites', '10 Pages', '1GB', '50 AI Gen', '1 Domain'], highlight: false },
+    { id: 'professional', name: 'Professional', price: '₹29', features: ['10 Websites', '50 Pages', '10GB', '500 AI Gen', '5 Domains', 'Collab'], highlight: true },
+    { id: 'enterprise', name: 'Enterprise', price: '₹99', features: ['Unlimited All', '100GB', 'Unlimited AI', 'Priority Support'], highlight: false },
 ];
 
 export default function RegisterPage() {

@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import multer from 'multer';
 import connectDB from './config/db.js';
 
 // ── Route imports ────────────────────────────────────────────────────────────
@@ -18,24 +17,46 @@ await connectDB();
 const app  = express();
 const PORT = process.env.PORT || 5000;
 
-// ── Multer (memory storage for Cloudinary uploads) ───────────────────────────
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
-});
 
 // ── Global middleware ────────────────────────────────────────────────────────
+
+// Define allowed origins
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:5000',
+  'https://vrajbirje.com',
+  process.env.FRONTEND_URL,
+  'https://sp.yaash.dev'
+].filter(Boolean); // Remove undefined values
+
+// CORS configuration with options
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: function(origin, callback) {
+    // Allow requests with no origin (like mobile apps, curl, Postman)
+    if (!origin) return callback(null, true);
+    
+    // Check if origin is allowed
+    if (allowedOrigins.some(allowed => 
+      allowed instanceof RegExp 
+        ? allowed.test(origin) 
+        : allowed === origin
+    )) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true,
+  optionsSuccessStatus: 200
 }));
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // ── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api/auth',     authRoutes);
 app.use('/api/projects', projectRoutes);
-app.use('/api/branding', upload.single('file'), brandingRoutes);
+app.use('/api/branding', brandingRoutes);
 app.use('/api/tenants',  tenantRoutes);
 app.use('/api/tenants',  userRoutes);
 

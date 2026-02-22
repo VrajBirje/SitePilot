@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Palette, Type, Image, UploadCloud, Save, CheckCircle, AlertCircle, Briefcase, X, AlignLeft } from 'lucide-react';
-import { fetchCurrentUser, fetchBranding, modifyTenant, uploadLogo } from '../services/api';
+import { fetchCurrentUser, fetchBranding, modifyTenant } from '../services/api';
+import { uploadToCloudinary } from '../services/cloudinary';
 import { formatINR } from '../lib/currency';
 
 export default function BrandingPage() {
@@ -77,10 +78,28 @@ export default function BrandingPage() {
     async function handleLogoUpload(e) {
         const file = e.target.files?.[0];
         if (!file) return;
+        // client-side check for allowed image types
+        if (!['image/png','image/jpeg','image/jpg'].includes(file.type)) {
+            alert('Please select a PNG or JPEG image.');
+            return;
+        }
         setUploading(true);
-        const result = await uploadLogo(file);
-        if (result.ok) setBranding(prev => ({ ...prev, logo: result.logo }));
+        setSaveStatus(null);
+        try {
+            // directly upload to Cloudinary from the browser
+            const url = await uploadToCloudinary(file);
+            // update preview immediately
+            setBranding(prev => ({ ...prev, logo: url }));
+            // persist link in backend so it's available for prompts
+            const res = await modifyTenant({ logo: url });
+            setSaveStatus(res.ok ? 'ok' : 'error');
+        } catch (err) {
+            console.error('logo upload failed', err);
+            setSaveStatus('error');
+            alert('Logo upload failed. See console for details.');
+        }
         setUploading(false);
+        setTimeout(() => setSaveStatus(null), 3000);
     }
 
     function handleAddService() {
@@ -220,7 +239,7 @@ export default function BrandingPage() {
 
                     <div className="card" style={{ padding: 'clamp(20px, 4vw, 32px)', borderRadius: 'var(--radius-subtle)' }}>
                         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 24, textTransform: 'uppercase', letterSpacing: '0.05em' }}><Image size={16}/> Logo</h3>
-                        <input ref={logoInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleLogoUpload} />
+                        <input ref={logoInputRef} type="file" accept="image/png,image/jpeg" style={{ display: 'none' }} onChange={handleLogoUpload} />
                         {branding.logo && (
                             <div style={{ marginBottom: 16, padding: 16, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-hard)', textAlign: 'center' }}>
                                 <img src={branding.logo} alt="Logo" style={{ maxHeight: 64, maxWidth: '100%', objectFit: 'contain' }} />
@@ -234,7 +253,7 @@ export default function BrandingPage() {
                         >
                             <div style={{ fontSize: 32, marginBottom: 16 }}>{uploading ? <span className="spinner" style={{ width: 32, height: 32 }} /> : <UploadCloud size={32} />}</div>
                             <p className="mono" style={{ fontSize: 12, color: 'var(--text-high)', marginBottom: 8, textTransform: 'uppercase' }}>{uploading ? 'Uploading...' : branding.logo ? 'Click to replace logo' : 'Click to upload logo'}</p>
-                            <p className="mono" style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>PNG, SVG or JPG (max 5MB)</p>
+                            <p className="mono" style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>PNG or JPG (max 5MB)</p>
                         </div>
                     </div>
 

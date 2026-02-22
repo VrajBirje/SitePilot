@@ -412,22 +412,7 @@ export async function modifyTenant(updates) {
   }
 }
 
-/** Upload a logo image. Returns { ok, logo } where logo is the Cloudinary URL. */
-export async function uploadLogo(file) {
-  const tenantId = getTenantId();
-  if (!tenantId) return { ok: false, error: 'Not authenticated' };
-  const formData = new FormData();
-  formData.append('file', file);
-  try {
-    const { data } = await http.post(`/branding/${tenantId}/upload-logo`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    patchBrandingCache(tenantId, { logo: data.logo });
-    return { ok: true, logo: data.logo };
-  } catch (err) {
-    return { ok: false, error: err.response?.data?.error || 'Logo upload failed' };
-  }
-}
+
 
 /** Upload a gallery/content image. */
 export async function uploadImage(file, alt = '') {

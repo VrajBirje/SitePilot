@@ -49,3 +49,14 @@ export const PERMISSIONS = {
         'Versions (read-only)'
     ],
 };
+
+// Cloudinary configuration (frontend only). These should be defined in
+// your environment (e.g. .env file) when building the application.
+// VITE_APP_CLOUDINARY_CLOUD_NAME and VITE_APP_CLOUDINARY_UPLOAD_PRESET
+// are picked up by the helper in services/cloudinary.js.
+export const CLOUDINARY_CLOUD_NAME =
+  import.meta.env.VITE_APP_CLOUDINARY_CLOUD_NAME || '';
+
+export const CLOUDINARY_UPLOAD_PRESET =
+  import.meta.env.VITE_APP_CLOUDINARY_UPLOAD_PRESET || '';
+

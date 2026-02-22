@@ -10,26 +10,20 @@ export const getBranding    = (tenantId)        => apiClient.get(`/branding/${te
 export const updateBranding = (tenantId, data)  => apiClient.put(`/branding/${tenantId}`, data);
 
 // ── Logo upload (admin-only) ─────────────────────────────────────────────────
-export const uploadLogo = (tenantId, file) => {
-  const fd = new FormData();
-  fd.append('file', file);
-  return apiClient.post(`/branding/${tenantId}/upload-logo`, fd, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+// NOTE: this endpoint no longer exists; logos must be uploaded directly to
+// Cloudinary from the frontend.  The UI uses `services/cloudinary.js` and
+// then calls `updateBranding` with the resulting URL.
+export const uploadLogo = () => {
+  throw new Error('uploadLogo is deprecated and no longer available');
 };
 
 // ── Gallery image upload / delete (admin-only) ───────────────────────────────
-export const uploadImage = (tenantId, file, alt = 'Image') => {
-  const fd = new FormData();
-  fd.append('file', file);
-  fd.append('alt', alt);
-  return apiClient.post(`/branding/${tenantId}/upload-image`, fd, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-};
+// These routes were removed in favour of frontend uploads; clients should
+// manage gallery images via Cloudinary directly and then update branding
+// with the resulting URLs.  The helpers remain as throwers for clarity.
+export const uploadImage = () => { throw new Error('uploadImage is deprecated'); };
 
-export const deleteImage = (tenantId, imageId) =>
-  apiClient.delete(`/branding/${tenantId}/images/${imageId}`);
+export const deleteImage = () => { throw new Error('deleteImage is deprecated'); };
 
 // ── Services CRUD (admin-only) ───────────────────────────────────────────────
 export const addService    = (tenantId, data)            => apiClient.post(`/branding/${tenantId}/services`, data);
