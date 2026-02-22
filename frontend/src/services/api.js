@@ -276,12 +276,13 @@ export async function generateAIWebsite(prompt, history = [], projectId, previou
       `/projects/${tenantId}/${projectId}/generate`,
       { prompt, previousHtml },
     );
-    
+
     const version = data.version;
     return {
       ok:            true,
       html:          version.htmlCode || '',
       versionNumber: version.versionNumber,
+      version:       version,
       businessType:  'ai-generated',
       businessName:  '',
       usage:         { used: version.versionNumber, limit: 100 },
@@ -344,8 +345,8 @@ export async function fetchVersions(projectId) {
   try {
     const { data } = await http.get(`/projects/${tenantId}/${projectId}/versions`);
     return { versions: data.versions || [] };
-  } catch {
-    return { versions: [] };
+  } catch (err) {
+    return { versions: [], error: err.response?.data?.error || 'Failed to load version history' };
   }
 }
 

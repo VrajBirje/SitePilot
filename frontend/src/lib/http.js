@@ -10,9 +10,8 @@ import axios from 'axios';
 
 // In dev mode the Vite proxy forwards /api → Express, so baseURL is just /api.
 // In production set VITE_API_URL to your deployed backend URL.
-const BASE_URL = import.meta.env.PROD
-  ? (import.meta.env.VITE_API_URL || 'http://localhost:5000/api')
-  : '/api';
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+
 
 const http = axios.create({
   baseURL: BASE_URL,

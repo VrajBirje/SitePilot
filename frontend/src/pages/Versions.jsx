@@ -11,22 +11,35 @@ export default function VersionsPage() {
     const [loading, setLoading] = useState(true);
     const [restoringId, setRestoringId] = useState(null);
     const [previewHtml, setPreviewHtml] = useState(null); // version being previewed
+    const [loadError, setLoadError] = useState('');
+    const [restoreError, setRestoreError] = useState('');
 
     useEffect(() => {
         async function load() {
-            const [{ website: w }, { versions: v }] = await Promise.all([
-                fetchWebsite(id),
-                fetchVersions(id),
-            ]);
-            setWebsite(w);
-            setVersions(v || []);
-            setLoading(false);
+            try {
+                const [{ website: w }, { versions: v, error: vErr }] = await Promise.all([
+                    fetchWebsite(id),
+                    fetchVersions(id),
+                ]);
+                if (!w) {
+                    setLoadError('Project not found or access denied.');
+                } else {
+                    setWebsite(w);
+                    setVersions(v || []);
+                    if (vErr) setLoadError(vErr);
+                }
+            } catch (err) {
+                setLoadError('Failed to load version history. Please try again.');
+            } finally {
+                setLoading(false);
+            }
         }
         load();
     }, [id]);
 
     async function handleRestore(versionId) {
         setRestoringId(versionId);
+        setRestoreError('');
         const result = await rollbackVersion(id, versionId);
         setRestoringId(null);
         if (result.ok) {
@@ -34,11 +47,12 @@ export default function VersionsPage() {
             const { versions: v } = await fetchVersions(id);
             setVersions(v || []);
         } else {
-            alert('Restore failed: ' + result.error);
+            setRestoreError('Restore failed: ' + (result.error || 'Unknown error'));
         }
     }
 
     if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><div className="spinner" style={{ width: 32, height: 32 }} /></div>;
+    if (loadError) return <div className="empty-state"><h3>Error</h3><p className="mono" style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>{loadError}</p></div>;
     if (!website) return <div className="empty-state"><h3>Project not found</h3></div>;
 
     // Identify the active version
@@ -66,6 +80,12 @@ export default function VersionsPage() {
                 </div>
             </div>
 
+            {restoreError && (
+                <div className="mono" style={{ padding: '10px 16px', marginBottom: 24, border: '1px solid #ef4444', borderRadius: 'var(--radius-subtle)', color: '#ef4444', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.03em', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>{restoreError}</span>
+                    <button onClick={() => setRestoreError('')} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 14, lineHeight: 1 }}>×</button>
+                </div>
+            )}
             {versions.length === 0 ? (
                 <div style={{ padding: 64, textAlign: 'center', border: '1px dashed var(--border-color)', borderRadius: 'var(--radius-subtle)' }}>
                     <Code size={32} style={{ marginBottom: 16, opacity: 0.4 }} />

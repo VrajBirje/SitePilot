@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { fetchCurrentUser, generateAIWebsite, fetchWebsite, createWebsite } from '../services/api';
-import { ArrowLeft, Bot, Coffee, Rocket, Palette, ShoppingCart, Hospital, BookOpen, Scale, Lightbulb, Monitor, Smartphone, Tablet, Check, BarChart, Layers } from 'lucide-react';
+import { fetchCurrentUser, generateAIWebsite, fetchWebsite, fetchVersions } from '../services/api';
+import { ArrowLeft, Bot, Coffee, Rocket, Palette, ShoppingCart, Hospital, BookOpen, Scale, Lightbulb, Monitor, Smartphone, Tablet, Check, BarChart, Layers, GitBranch } from 'lucide-react';
 import SkeletalTemplateBuilder from '../components/SkeletalTemplateBuilder';
 
 const STARTER_PROMPTS = [
@@ -30,6 +30,9 @@ export default function BuilderPage() {
     const [templatePayload, setTemplatePayload] = useState(null);
     const [showTemplateBuilder, setShowTemplateBuilder] = useState(true);
     const [projectName, setProjectName] = useState('');
+    const [currentVersionNumber, setCurrentVersionNumber] = useState(null);
+    const [allVersions, setAllVersions] = useState([]);
+    const [showVersionPanel, setShowVersionPanel] = useState(false);
     const chatEndRef = useRef(null);
     const iframeRef = useRef(null);
     const textareaRef = useRef(null);
@@ -40,9 +43,12 @@ export default function BuilderPage() {
             const data = await fetchCurrentUser();
             setUser(data.user);
 
-            // Load project and its active version (if any)
+            // Load project and its full version history in parallel
             if (id) {
-                const { website } = await fetchWebsite(id);
+                const [{ website }, { versions: loadedVersions }] = await Promise.all([
+                    fetchWebsite(id),
+                    fetchVersions(id),
+                ]);
                 if (website) {
                     setProjectName(website.name);
                     // If there is an existing generated version, display it
@@ -52,12 +58,16 @@ export default function BuilderPage() {
                         setShowTemplateBuilder(false);
                         if (iframeRef.current) iframeRef.current.srcdoc = existingHtml;
                         const v = website.activeVersion;
+                        setCurrentVersionNumber(v.versionNumber || 1);
                         setMessages([{
                             role: 'assistant',
                             content: `Loaded v${v.versionNumber || 1} of "${website.name}".\n\nYou can type a prompt below to regenerate or modify it.`,
                             timestamp: new Date(),
                         }]);
                     }
+                }
+                if (loadedVersions?.length) {
+                    setAllVersions(loadedVersions);
                 }
             }
         }
@@ -114,6 +124,14 @@ export default function BuilderPage() {
             const htmlContent = result.html;
             setGeneratedHTML(htmlContent);
             if (iframeRef.current) iframeRef.current.srcdoc = htmlContent;
+            setCurrentVersionNumber(result.versionNumber || 1);
+            // Prepend new version; mark all previous as inactive in local state
+            if (result.version) {
+                setAllVersions(prev => [
+                    result.version,
+                    ...prev.map(v => ({ ...v, status: 'inactive' })),
+                ]);
+            }
 
             setHistory(prev => [...prev, { prompt: text, businessType: result.businessType }]);
             setAiUsage(result.usage);
@@ -226,6 +244,96 @@ export default function BuilderPage() {
                                 <button className="btn btn-ghost btn-sm mono" style={{ textTransform: 'uppercase' }} onClick={downloadCode}>Download</button>
                             </div>
                         </>
+                    )}
+                    {allVersions.length > 0 && currentVersionNumber != null && (
+                        <div style={{ position: 'relative' }}>
+                            <button
+                                className="mono"
+                                onClick={() => setShowVersionPanel(p => !p)}
+                                style={{
+                                    padding: '6px 12px',
+                                    border: '1px solid var(--border-color)',
+                                    borderRadius: 'var(--radius-hard)',
+                                    background: showVersionPanel ? 'var(--text-high)' : 'transparent',
+                                    color: showVersionPanel ? 'var(--bg-primary)' : 'var(--text-muted)',
+                                    cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', gap: 6,
+                                    fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em',
+                                    transition: 'all 0.15s',
+                                }}
+                            >
+                                <GitBranch size={12} />
+                                v{currentVersionNumber}
+                            </button>
+                            {showVersionPanel && (
+                                <>
+                                    {/* Transparent backdrop to close panel on outside click */}
+                                    <div
+                                        style={{ position: 'fixed', inset: 0, zIndex: 199 }}
+                                        onClick={() => setShowVersionPanel(false)}
+                                    />
+                                    <div style={{
+                                        position: 'absolute',
+                                        top: 'calc(100% + 8px)',
+                                        right: 0,
+                                        width: 320,
+                                        maxHeight: 400,
+                                        overflowY: 'auto',
+                                        background: 'var(--bg-primary)',
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: 'var(--radius-subtle)',
+                                        zIndex: 200,
+                                        boxShadow: '0 8px 40px rgba(0,0,0,0.55)',
+                                    }}>
+                                        <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <span className="mono" style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>Version History</span>
+                                            <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{allVersions.length} saved</span>
+                                        </div>
+                                        {allVersions.map((ver) => {
+                                            const isCurrent = ver.versionNumber === currentVersionNumber;
+                                            return (
+                                                <div
+                                                    key={ver._id}
+                                                    onClick={() => {
+                                                        setGeneratedHTML(ver.htmlCode);
+                                                        setCurrentVersionNumber(ver.versionNumber);
+                                                        setViewMode('preview');
+                                                        if (iframeRef.current) iframeRef.current.srcdoc = ver.htmlCode;
+                                                        setShowVersionPanel(false);
+                                                    }}
+                                                    style={{
+                                                        padding: '10px 16px',
+                                                        cursor: 'pointer',
+                                                        borderBottom: '1px solid var(--border-color)',
+                                                        background: isCurrent ? 'rgba(255,255,255,0.05)' : 'transparent',
+                                                        transition: 'background 0.12s',
+                                                    }}
+                                                    onMouseEnter={e => { if (!isCurrent) e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}
+                                                    onMouseLeave={e => { e.currentTarget.style.background = isCurrent ? 'rgba(255,255,255,0.05)' : 'transparent'; }}
+                                                >
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                            <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: isCurrent ? 'var(--text-high)' : 'var(--text-muted)', textTransform: 'uppercase' }}>
+                                                                v{ver.versionNumber}
+                                                            </span>
+                                                            {isCurrent && (
+                                                                <span className="mono" style={{ fontSize: 9, padding: '1px 6px', background: 'var(--text-high)', color: 'var(--bg-primary)', borderRadius: 'var(--radius-hard)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Current</span>
+                                                            )}
+                                                        </div>
+                                                        <span className="mono" style={{ fontSize: 9, color: 'var(--text-muted)' }}>
+                                                            {ver.createdAt ? new Date(ver.createdAt).toLocaleDateString() : ''}
+                                                        </span>
+                                                    </div>
+                                                    <p className="mono" style={{ fontSize: 10, color: 'var(--text-muted)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                        {ver.userPrompt?.slice(0, 55)}{ver.userPrompt?.length > 55 ? '…' : ''}
+                                                    </p>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </>
+                            )}
+                        </div>
                     )}
                     {aiUsage && (
                         <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', padding: '6px 12px', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-hard)', textTransform: 'uppercase' }}>
