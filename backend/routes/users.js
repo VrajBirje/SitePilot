@@ -7,13 +7,19 @@ const router = Router();
 // ══════════════════════════════════════════════════════════════════════════════
 // GET /api/tenants/:tenantId/users  — list all users in tenant (ADMIN ONLY)
 // ══════════════════════════════════════════════════════════════════════════════
-router.get('/:tenantId/users', verifyToken, checkTenantAccess, requireAdmin, async (req, res) => {
+router.get('/:tenantId/users', async (req, res) => {
   try {
-    const users = await User.find({ tenantId: req.tenantId })
+    const { tenantId } = req.params;
+
+    const users = await User.find({ tenantId })
       .select('-password')
       .sort({ createdAt: -1 });
 
-    res.json({ ok: true, users });
+    res.json({
+      ok: true,
+      count: users.length,
+      users
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

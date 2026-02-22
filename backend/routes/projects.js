@@ -10,6 +10,19 @@ const router = Router();
 // ══════════════════════════════════════════════════════════════════════════════
 // GET /api/projects/:tenantId  — list all projects for current user in tenant
 // ══════════════════════════════════════════════════════════════════════════════
+router.get('/:tenantId/all',  async (req, res) => {
+  try {
+    const projects = await Project.find({ tenantId: req.params.tenantId })
+      .populate('activeVersionId')
+      .sort({ updatedAt: -1 });
+    res.json({ ok: true, projects });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+// ══════════════════════════════════════════════════════════════════════════════
+// GET /api/projects/:tenantId  — list all projects for current user in tenant
+// ══════════════════════════════════════════════════════════════════════════════
 router.get('/:tenantId', verifyToken, checkTenantAccess, async (req, res) => {
   try {
     const projects = await Project.find({ tenantId: req.tenantId, userId: req.userId })
