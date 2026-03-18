@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Palette, Type, Image, UploadCloud, Save, CheckCircle, AlertCircle, Briefcase, X, AlignLeft } from 'lucide-react';
-import { fetchCurrentUser, fetchBranding, modifyTenant } from '../services/api';
+import { fetchCurrentUser, getTenantId } from '../services/api';
+import { getBranding, updateBranding, addService, updateService, deleteService } from '../services/brandingService';
 import { uploadToCloudinary } from '../services/cloudinary';
 import { formatINR } from '../lib/currency';
 
@@ -12,20 +13,33 @@ export default function BrandingPage() {
     const [uploading, setUploading] = useState(false);
     const [loading, setLoading] = useState(true);
     const [serviceForm, setServiceForm] = useState({ name: '', description: '', price: '' });
+    const [editingService, setEditingService] = useState(null);
     const logoInputRef = useRef(null);
+
+    const tenantId = getTenantId();
 
     useEffect(() => {
         async function init() {
-            const [{ user: u }, { branding: b }] = await Promise.all([
-                fetchCurrentUser(),
-                fetchBranding(),
-            ]);
-            setUser(u);
-            setBranding(b || u?.tenant?.branding || {});
-            setLoading(false);
+            try {
+                const [{ user: u }] = await Promise.all([
+                    fetchCurrentUser(),
+                ]);
+                setUser(u);
+                
+                // Fetch branding using the new API client
+                if (tenantId) {
+                    const response = await getBranding(tenantId);
+                    // Access the data property from Axios response
+                    setBranding(response.data.branding || u?.tenant?.branding || {});
+                }
+            } catch (error) {
+                console.error('Failed to load branding:', error);
+            } finally {
+                setLoading(false);
+            }
         }
         init();
-    }, []);
+    }, [tenantId]);
 
     function normalizeHex(val) {
         if (!val) return null;
@@ -67,63 +81,153 @@ export default function BrandingPage() {
     }
 
     async function handleSave() {
+        if (!tenantId) return;
+        
         setSaving(true);
         setSaveStatus(null);
-        const result = await modifyTenant(branding);
-        setSaveStatus(result.ok ? 'ok' : 'error');
-        setSaving(false);
-        setTimeout(() => setSaveStatus(null), 3000);
+        
+        try {
+            // Map frontend field names to backend expected field names
+            const payload = {
+                companyName: branding.brandName || branding.companyName,
+                companyDescription: branding.brandDescription || branding.companyDescription,
+                primaryColor: branding.primaryColor,
+                secondaryColor: branding.secondaryColor,
+                accentColor: branding.accentColor,
+                bgColor: branding.bgColor,
+                backgroundColor: branding.bgColor, // Keep both for backward compatibility
+                textColor: branding.textColor,
+                fontHeading: branding.fontHeading,
+                fontBody: branding.fontBody,
+                logo: branding.logo,
+            };
+            
+            const response = await updateBranding(tenantId, payload);
+            // Access the data property from Axios response
+            setBranding(response.data.branding);
+            setSaveStatus('ok');
+        } catch (error) {
+            console.error('Failed to save branding:', error);
+            setSaveStatus('error');
+        } finally {
+            setSaving(false);
+            setTimeout(() => setSaveStatus(null), 3000);
+        }
     }
 
     async function handleLogoUpload(e) {
         const file = e.target.files?.[0];
-        if (!file) return;
+        if (!file || !tenantId) return;
+        
         // client-side check for allowed image types
         if (!['image/png','image/jpeg','image/jpg'].includes(file.type)) {
             alert('Please select a PNG or JPEG image.');
             return;
         }
+        
         setUploading(true);
         setSaveStatus(null);
+        
         try {
             // directly upload to Cloudinary from the browser
             const url = await uploadToCloudinary(file);
+            
             // update preview immediately
             setBranding(prev => ({ ...prev, logo: url }));
-            // persist link in backend so it's available for prompts
-            const res = await modifyTenant({ logo: url });
-            setSaveStatus(res.ok ? 'ok' : 'error');
+            
+            // persist link in backend
+            const response = await updateBranding(tenantId, { logo: url });
+            // Access the data property from Axios response
+            setBranding(response.data.branding);
+            setSaveStatus('ok');
         } catch (err) {
             console.error('logo upload failed', err);
             setSaveStatus('error');
             alert('Logo upload failed. See console for details.');
+        } finally {
+            setUploading(false);
+            setTimeout(() => setSaveStatus(null), 3000);
         }
-        setUploading(false);
-        setTimeout(() => setSaveStatus(null), 3000);
     }
 
-    function handleAddService() {
+    async function handleAddService() {
+        if (!tenantId) return;
         if (!serviceForm.name.trim()) {
             alert('Service name is required');
             return;
         }
-        const newService = {
-            name: serviceForm.name,
-            description: serviceForm.description,
-            price: serviceForm.price ? parseFloat(serviceForm.price) : 0,
-        };
-        setBranding(prev => ({
-            ...prev,
-            services: [...(prev.services || []), newService],
-        }));
-        setServiceForm({ name: '', description: '', price: '' });
+
+        try {
+            const serviceData = {
+                name: serviceForm.name,
+                description: serviceForm.description,
+                price: serviceForm.price ? parseFloat(serviceForm.price) : 0,
+            };
+
+            if (editingService) {
+                // Update existing service
+                const response = await updateService(tenantId, editingService._id, serviceData);
+                // Access the data property from Axios response
+                setBranding(prev => ({
+                    ...prev,
+                    services: prev.services?.map(s => 
+                        s._id === editingService._id ? response.data.service : s
+                    ) || [],
+                }));
+                setEditingService(null);
+            } else {
+                // Add new service
+                const response = await addService(tenantId, serviceData);
+                // Access the data property from Axios response
+                setBranding(prev => ({
+                    ...prev,
+                    services: [...(prev.services || []), response.data.service],
+                }));
+            }
+
+            // Reset form
+            setServiceForm({ name: '', description: '', price: '' });
+            setSaveStatus('ok');
+        } catch (error) {
+            console.error('Failed to save service:', error);
+            setSaveStatus('error');
+        } finally {
+            setTimeout(() => setSaveStatus(null), 3000);
+        }
     }
 
-    function handleRemoveService(index) {
-        setBranding(prev => ({
-            ...prev,
-            services: prev.services?.filter((_, i) => i !== index) || [],
-        }));
+    function handleEditService(service) {
+        setEditingService(service);
+        setServiceForm({
+            name: service.name || '',
+            description: service.description || '',
+            price: service.price?.toString() || '',
+        });
+    }
+
+    async function handleRemoveService(serviceId) {
+        if (!tenantId || !serviceId) return;
+        
+        if (!confirm('Are you sure you want to delete this service?')) return;
+
+        try {
+            await deleteService(tenantId, serviceId);
+            setBranding(prev => ({
+                ...prev,
+                services: prev.services?.filter(s => s._id !== serviceId) || [],
+            }));
+            setSaveStatus('ok');
+        } catch (error) {
+            console.error('Failed to delete service:', error);
+            setSaveStatus('error');
+        } finally {
+            setTimeout(() => setSaveStatus(null), 3000);
+        }
+    }
+
+    function handleCancelEdit() {
+        setEditingService(null);
+        setServiceForm({ name: '', description: '', price: '' });
     }
 
     if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><div className="spinner" style={{ width: 32, height: 32 }} /></div>;
@@ -138,8 +242,8 @@ export default function BrandingPage() {
         { key: 'textColor', label: 'Text Color', defaultHex: '#111827' },
     ];
 
-    const brandName = branding.brandName || user?.tenant?.name || 'Company';
-    const brandDescription = branding.brandDescription || 'Your tagline or mission statement goes here';
+    const brandName = branding.companyName || branding.brandName || user?.tenant?.name || 'Company';
+    const brandDescription = branding.companyDescription || branding.brandDescription || 'Your tagline or mission statement goes here';
     const pBgColor = normalizeHex(branding.bgColor) || normalizeHex(branding.backgroundColor) || '#ffffff';
     const pTextColor = normalizeHex(branding.textColor) || '#111827';
     const pPrimaryColor = normalizeHex(branding.primaryColor) || '#8b5cf6';
@@ -169,11 +273,24 @@ export default function BrandingPage() {
                         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 24, textTransform: 'uppercase', letterSpacing: '0.05em' }}><AlignLeft size={16}/> Brand Details</h3>
                         <div style={{ marginBottom: 16 }}>
                             <label className="mono" style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Brand Name</label>
-                            <input className="input" type="text" placeholder={user?.tenant?.name || 'Company Name'} value={branding.brandName || ''} onChange={e => setBranding({ ...branding, brandName: e.target.value })} style={{ width: '100%' }} />
+                            <input 
+                                className="input" 
+                                type="text" 
+                                placeholder={user?.tenant?.name || 'Company Name'} 
+                                value={branding.brandName || branding.companyName || ''} 
+                                onChange={e => setBranding({ ...branding, brandName: e.target.value, companyName: e.target.value })} 
+                                style={{ width: '100%' }} 
+                            />
                         </div>
                         <div>
                             <label className="mono" style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Tagline / Description</label>
-                            <textarea className="input" placeholder="Your brand's mission statement" value={branding.brandDescription || ''} onChange={e => setBranding({ ...branding, brandDescription: e.target.value })} style={{ width: '100%', minHeight: 60, fontFamily: 'Inter', fontSize: 13 }} />
+                            <textarea 
+                                className="input" 
+                                placeholder="Your brand's mission statement" 
+                                value={branding.brandDescription || branding.companyDescription || ''} 
+                                onChange={e => setBranding({ ...branding, brandDescription: e.target.value, companyDescription: e.target.value })} 
+                                style={{ width: '100%', minHeight: 60, fontFamily: 'Inter', fontSize: 13 }} 
+                            />
                         </div>
                     </div>
 
@@ -185,7 +302,12 @@ export default function BrandingPage() {
                                 <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
                                     <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                        <input type="color" value={currentHex} onChange={e => setBranding({ ...branding, [key]: e.target.value })} style={{ width: 32, height: 32, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-hard)', cursor: 'pointer', padding: 0, background: 'none' }} />
+                                        <input 
+                                            type="color" 
+                                            value={currentHex} 
+                                            onChange={e => setBranding({ ...branding, [key]: e.target.value })} 
+                                            style={{ width: 32, height: 32, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-hard)', cursor: 'pointer', padding: 0, background: 'none' }} 
+                                        />
                                         <code className="mono" style={{ fontSize: 11, color: 'var(--text-high)', background: 'var(--bg-primary)', border: '1px solid var(--border-color)', padding: '4px 8px', borderRadius: 'var(--radius-hard)', textTransform: 'uppercase' }}>{currentHex}</code>
                                     </div>
                                 </div>
@@ -196,25 +318,65 @@ export default function BrandingPage() {
                     <div className="card" style={{ padding: 'clamp(20px, 4vw, 32px)', borderRadius: 'var(--radius-subtle)' }}>
                         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 24, textTransform: 'uppercase', letterSpacing: '0.05em' }}><Briefcase size={16}/> Services</h3>
                         <div style={{ marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                            <input className="input" type="text" placeholder="Service name" value={serviceForm.name} onChange={e => setServiceForm({ ...serviceForm, name: e.target.value })} style={{ width: '100%' }} />
-                            <textarea className="input" placeholder="Description" value={serviceForm.description} onChange={e => setServiceForm({ ...serviceForm, description: e.target.value })} style={{ width: '100%', minHeight: 60, fontFamily: 'Inter', fontSize: 13 }} />
-                            <input className="input" type="number" placeholder="Price (₹)" value={serviceForm.price} onChange={e => setServiceForm({ ...serviceForm, price: e.target.value })} style={{ width: '100%' }} />
-                            <button className="btn btn-primary mono" onClick={handleAddService} style={{ textTransform: 'uppercase', letterSpacing: '0.05em', padding: '10px', fontSize: 12 }}>
-                                + Add Service
-                            </button>
+                            <input 
+                                className="input" 
+                                type="text" 
+                                placeholder="Service name" 
+                                value={serviceForm.name} 
+                                onChange={e => setServiceForm({ ...serviceForm, name: e.target.value })} 
+                                style={{ width: '100%' }} 
+                            />
+                            <textarea 
+                                className="input" 
+                                placeholder="Description" 
+                                value={serviceForm.description} 
+                                onChange={e => setServiceForm({ ...serviceForm, description: e.target.value })} 
+                                style={{ width: '100%', minHeight: 60, fontFamily: 'Inter', fontSize: 13 }} 
+                            />
+                            <input 
+                                className="input" 
+                                type="number" 
+                                placeholder="Price (₹)" 
+                                value={serviceForm.price} 
+                                onChange={e => setServiceForm({ ...serviceForm, price: e.target.value })} 
+                                style={{ width: '100%' }} 
+                            />
+                            <div style={{ display: 'flex', gap: 8 }}>
+                                <button className="btn btn-primary mono" onClick={handleAddService} style={{ textTransform: 'uppercase', letterSpacing: '0.05em', padding: '10px', fontSize: 12, flex: 1 }}>
+                                    {editingService ? 'Update Service' : '+ Add Service'}
+                                </button>
+                                {editingService && (
+                                    <button className="btn btn-secondary mono" onClick={handleCancelEdit} style={{ textTransform: 'uppercase', letterSpacing: '0.05em', padding: '10px', fontSize: 12 }}>
+                                        Cancel
+                                    </button>
+                                )}
+                            </div>
                         </div>
                         {branding.services?.length > 0 && (
                             <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 16 }}>
-                                {branding.services.map((service, idx) => (
-                                    <div key={idx} style={{ marginBottom: 12, padding: 12, background: 'var(--bg-primary)', borderRadius: 'var(--radius-hard)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                {branding.services.map((service) => (
+                                    <div key={service._id} style={{ marginBottom: 12, padding: 12, background: 'var(--bg-primary)', borderRadius: 'var(--radius-hard)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                         <div style={{ flex: 1, paddingRight: 12 }}>
                                             <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--text-high)', marginBottom: 4 }}>{service.name}</div>
                                             {service.description && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{service.description}</div>}
                                             <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatINR(service.price || 0)}</div>
                                         </div>
-                                        <button onClick={() => handleRemoveService(idx)} style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 4, flexShrink: 0 }}>
-                                            <X size={16} />
-                                        </button>
+                                        <div style={{ display: 'flex', gap: 4 }}>
+                                            <button 
+                                                onClick={() => handleEditService(service)} 
+                                                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 4, flexShrink: 0 }}
+                                                title="Edit service"
+                                            >
+                                                ✏️
+                                            </button>
+                                            <button 
+                                                onClick={() => handleRemoveService(service._id)} 
+                                                style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 4, flexShrink: 0 }}
+                                                title="Delete service"
+                                            >
+                                                <X size={16} />
+                                            </button>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
@@ -225,13 +387,23 @@ export default function BrandingPage() {
                         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 24, textTransform: 'uppercase', letterSpacing: '0.05em' }}><Type size={16}/> Typography</h3>
                         <div style={{ marginBottom: 24 }}>
                             <label className="mono" style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Heading Font</label>
-                            <select className="input" value={branding.fontHeading || 'Outfit'} onChange={e => setBranding({ ...branding, fontHeading: e.target.value })} style={{ width: '100%' }}>
+                            <select 
+                                className="input" 
+                                value={branding.fontHeading || 'Outfit'} 
+                                onChange={e => setBranding({ ...branding, fontHeading: e.target.value })} 
+                                style={{ width: '100%' }}
+                            >
                                 {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
                             </select>
                         </div>
                         <div>
                             <label className="mono" style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Body Font</label>
-                            <select className="input" value={branding.fontBody || 'Inter'} onChange={e => setBranding({ ...branding, fontBody: e.target.value })} style={{ width: '100%' }}>
+                            <select 
+                                className="input" 
+                                value={branding.fontBody || 'Inter'} 
+                                onChange={e => setBranding({ ...branding, fontBody: e.target.value })} 
+                                style={{ width: '100%' }}
+                            >
                                 {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
                             </select>
                         </div>
@@ -265,7 +437,7 @@ export default function BrandingPage() {
                     )}
 
                     <button className="btn btn-primary mono" onClick={handleSave} disabled={saving} style={{ textTransform: 'uppercase', letterSpacing: '0.05em', padding: '16px' }}>
-                        {saving ? 'Saving...' : <> <Save size={16}/> Save Branding</>}
+                        {saving ? 'Saving...' : <><Save size={16}/> Save Branding</>}
                     </button>
                 </div>
 
@@ -308,7 +480,7 @@ export default function BrandingPage() {
                         {/* Preview Services */}
                         <div style={{ padding: 'clamp(24px, 4vw, 40px) clamp(16px, 4vw, 32px)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 20 }}>
                             {previewServices.slice(0, 3).map((service, i) => (
-                                <div key={i} style={{ border: `1px solid ${hexToRgba(pPrimaryColor, 0.3)}`, borderRadius: 'var(--radius-hard)', padding: 'clamp(16px, 3vw, 24px)', textAlign: 'center', background: hexToRgba(pPrimaryColor, 0.05) }}>
+                                <div key={service._id || i} style={{ border: `1px solid ${hexToRgba(pPrimaryColor, 0.3)}`, borderRadius: 'var(--radius-hard)', padding: 'clamp(16px, 3vw, 24px)', textAlign: 'center', background: hexToRgba(pPrimaryColor, 0.05) }}>
                                     <div className="mono" style={{ width: 40, height: 40, borderRadius: 'var(--radius-hard)', border: `2px solid ${pPrimaryColor}`, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', color: pPrimaryColor, fontWeight: 700, fontSize: 16 }}>
                                         {i + 1}
                                     </div>
@@ -320,7 +492,7 @@ export default function BrandingPage() {
                                     </div>
                                     {service.price > 0 && (
                                         <div className="mono" style={{ fontSize: 12, fontWeight: 700, color: pPrimaryColor }}>
-                                            ${service.price}
+                                            {formatINR(service.price)}
                                         </div>
                                     )}
                                 </div>

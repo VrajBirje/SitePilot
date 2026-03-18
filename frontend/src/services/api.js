@@ -1,7 +1,6 @@
 /**
  * api.js — Frontend service layer that calls the real Node/Express backend.
  * All functions are async and return { ok, ...data } or { ok: false, error }.
- * Pages that previously called these synchronously must now await them.
  */
 
 import http from '../lib/http';
@@ -66,52 +65,6 @@ function writeBrandingCache(tenantId, branding) {
     // ignore storage errors
   }
 }
-
-function patchBrandingCache(tenantId, partial) {
-  if (!tenantId || !partial) return;
-  const current = readBrandingCache(tenantId) || {};
-  writeBrandingCache(tenantId, { ...current, ...partial });
-}
-
-/**
- * Normalise a backend Project document into the shape the existing UI expects
- * (which uses "website" terminology).
- */
-function normalizeProject(proj) {
-  if (!proj) return null;
-  const id = String(proj._id || proj.id);
-  const slug = proj.name?.toLowerCase().replace(/\s+/g, '-') || id;
-  return {
-    id,
-    _id: id,
-    name: proj.name || 'Untitled',
-    description: proj.description || '',
-    status: proj.status || 'draft',
-    slug,
-    domain: {
-      subdomain: `${slug}.sitepilot.app`,
-      custom:    null,
-      verified:  false,
-      ssl:       false,
-    },
-    settings: {
-      favicon: '',
-      seo: { title: proj.name, description: proj.description || '' },
-    },
-    // Show 1 "page" when a version exists
-    pageCount: proj.activeVersionId ? 1 : 0,
-    createdAt:       proj.createdAt,
-    updatedAt:       proj.updatedAt,
-    publishedAt:     proj.publishedAt || null,
-    activeVersionId: proj.activeVersionId,
-    // Populated version document (if present)
-    activeVersion:
-      proj.activeVersionId && typeof proj.activeVersionId === 'object'
-        ? proj.activeVersionId
-        : null,
-  };
-}
-
 
 // ─── Authentication ──────────────────────────────────────────────────────────
 
@@ -249,6 +202,45 @@ export async function removeWebsiteById(id) {
   }
 }
 
+/**
+ * Normalise a backend Project document into the shape the existing UI expects
+ * (which uses "website" terminology).
+ */
+function normalizeProject(proj) {
+  if (!proj) return null;
+  const id = String(proj._id || proj.id);
+  const slug = proj.name?.toLowerCase().replace(/\s+/g, '-') || id;
+  return {
+    id,
+    _id: id,
+    name: proj.name || 'Untitled',
+    description: proj.description || '',
+    status: proj.status || 'draft',
+    slug,
+    domain: {
+      subdomain: `${slug}.sitepilot.app`,
+      custom:    null,
+      verified:  false,
+      ssl:       false,
+    },
+    settings: {
+      favicon: '',
+      seo: { title: proj.name, description: proj.description || '' },
+    },
+    // Show 1 "page" when a version exists
+    pageCount: proj.activeVersionId ? 1 : 0,
+    createdAt:       proj.createdAt,
+    updatedAt:       proj.updatedAt,
+    publishedAt:     proj.publishedAt || null,
+    activeVersionId: proj.activeVersionId,
+    // Populated version document (if present)
+    activeVersion:
+      proj.activeVersionId && typeof proj.activeVersionId === 'object'
+        ? proj.activeVersionId
+        : null,
+  };
+}
+
 // ─── Pages (stub — backend stores HTML in VersionHistory, not as separate pages) ─
 
 export function fetchPages()     { return { pages: [] }; }
@@ -381,26 +373,40 @@ export async function fetchBranding() {
 
 /**
  * Update branding fields.
- * Accepts a flat object or an object with a `branding` sub-key.
+ * Maps frontend field names to backend expected field names
  */
 export async function modifyTenant(updates) {
   const tenantId = getTenantId();
   if (!tenantId) return { ok: false, error: 'Not authenticated' };
 
-  // All fields that the Branding page can send
-  const BRANDING_KEYS = [
-    'brandName', 'brandDescription',
-    'companyName', 'companyDescription',
-    'primaryColor', 'secondaryColor', 'accentColor',
-    'backgroundColor', 'bgColor', 'textColor',
-    'fontHeading', 'fontBody',
-    'logo', 'services',
-  ];
+  // Map frontend field names to backend expected field names
+  const fieldMapping = {
+    'brandName': 'companyName',
+    'brandDescription': 'companyDescription',
+    // Keep direct mappings for fields that match
+    'companyName': 'companyName',
+    'companyDescription': 'companyDescription',
+    'primaryColor': 'primaryColor',
+    'secondaryColor': 'secondaryColor',
+    'accentColor': 'accentColor',
+    'backgroundColor': 'backgroundColor',
+    'bgColor': 'bgColor',
+    'textColor': 'textColor',
+    'fontHeading': 'fontHeading',
+    'fontBody': 'fontBody',
+    'logo': 'logo',
+    'services': 'services'
+  };
 
   const payload = {};
-  for (const key of BRANDING_KEYS) {
-    if (updates[key]           !== undefined) payload[key] = updates[key];
-    if (updates.branding?.[key] !== undefined) payload[key] = updates.branding[key];
+  
+  // Handle both flat objects and objects with branding sub-key
+  const source = updates.branding || updates;
+  
+  for (const [frontendKey, backendKey] of Object.entries(fieldMapping)) {
+    if (source[frontendKey] !== undefined) {
+      payload[backendKey] = source[frontendKey];
+    }
   }
 
   try {
@@ -412,22 +418,92 @@ export async function modifyTenant(updates) {
   }
 }
 
+// ─── Gallery Images ─────────────────────────────────────────────────────────
 
-
-/** Upload a gallery/content image. */
-export async function uploadImage(file, alt = '') {
+/**
+ * Delete an image from the gallery
+ * @param {string} imageId - The ID of the image to delete
+ */
+export async function deleteGalleryImage(imageId) {
   const tenantId = getTenantId();
   if (!tenantId) return { ok: false, error: 'Not authenticated' };
-  const formData = new FormData();
-  formData.append('file', file);
-  if (alt) formData.append('alt', alt);
+  
   try {
-    const { data } = await http.post(`/branding/${tenantId}/upload-image`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    return { ok: true, image: data.image };
+    const { data } = await http.delete(`/branding/${tenantId}/images/${imageId}`);
+    writeBrandingCache(tenantId, data.branding);
+    return { ok: true, branding: data.branding };
   } catch (err) {
-    return { ok: false, error: err.response?.data?.error || 'Image upload failed' };
+    return { ok: false, error: err.response?.data?.error || 'Failed to delete image' };
+  }
+}
+
+// Note: Gallery image upload is handled directly via Cloudinary from the frontend
+// After upload, call modifyTenant with the new image URL to add to the gallery
+
+// ─── Services CRUD ─────────────────────────────────────────────────────────
+
+/**
+ * Add a new service
+ * @param {Object} serviceData - { name, description?, price?, icon? }
+ */
+export async function addService(serviceData) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  
+  try {
+    const { data } = await http.post(`/branding/${tenantId}/services`, serviceData);
+    // Update cache with new service
+    const cached = readBrandingCache(tenantId);
+    if (cached) {
+      cached.services = [...(cached.services || []), data.service];
+      writeBrandingCache(tenantId, cached);
+    }
+    return { ok: true, service: data.service };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Failed to add service' };
+  }
+}
+
+/**
+ * Update an existing service
+ * @param {string} serviceId - ID of the service to update
+ * @param {Object} updates - { name?, description?, price?, icon? }
+ */
+export async function updateService(serviceId, updates) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  
+  try {
+    const { data } = await http.put(`/branding/${tenantId}/services/${serviceId}`, updates);
+    // Update cache
+    const cached = readBrandingCache(tenantId);
+    if (cached && cached.services) {
+      const index = cached.services.findIndex(s => s._id === serviceId);
+      if (index !== -1) {
+        cached.services[index] = data.service;
+        writeBrandingCache(tenantId, cached);
+      }
+    }
+    return { ok: true, service: data.service };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Failed to update service' };
+  }
+}
+
+/**
+ * Delete a service
+ * @param {string} serviceId - ID of the service to delete
+ */
+export async function deleteService(serviceId) {
+  const tenantId = getTenantId();
+  if (!tenantId) return { ok: false, error: 'Not authenticated' };
+  
+  try {
+    const { data } = await http.delete(`/branding/${tenantId}/services/${serviceId}`);
+    writeBrandingCache(tenantId, data.branding);
+    return { ok: true, branding: data.branding };
+  } catch (err) {
+    return { ok: false, error: err.response?.data?.error || 'Failed to delete service' };
   }
 }
 
